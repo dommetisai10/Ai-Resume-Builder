@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ResumeForge — Premium Resume Builder</title>
+
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['Inter', 'ui-sans-serif', 'system-ui'],
+          serif: ['"Playfair Display"', 'serif'],
+        },
+        colors: {
+          brand: {
+            50:  '#eef4ff',
+            100: '#dbe6ff',
+            200: '#bfd1ff',
+            300: '#93b1ff',
+            400: '#6688ff',
+            500: '#4361ee',
+            600: '#3346cc',
+            700: '#2a37a3',
+            800: '#262f80',
+            900: '#1f2766',
+          },
+        },
+        boxShadow: {
+          'glass': '0 10px 30px -10px rgba(67, 97, 238, 0.35)',
+        },
+        animation: {
+          'fade-in': 'fadeIn 0.4s ease-out',
+          'slide-up': 'slideUp 0.35s ease-out',
+        },
+        keyframes: {
+          fadeIn: { '0%': {opacity:0}, '100%':{opacity:1} },
+          slideUp: { '0%': {opacity:0, transform:'translateY(8px)'}, '100%': {opacity:1, transform:'translateY(0)'} },
+        }
+      }
+    }
+  }
+</script>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+
+<!-- React + Babel -->
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<!-- jsPDF + html2canvas for high-fidelity PDF export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+<style>
+  html, body { font-family: 'Inter', sans-serif; }
+  /* Custom scrollbar */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #c9d3ff; border-radius: 8px; }
+  .dark ::-webkit-scrollbar-thumb { background: #2a2f4a; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  /* Resume canvas paper */
+  .paper {
+    background: white;
+    color: #111827;
+    width: 100%;
+    min-height: 1123px; /* approx A4 at 96dpi */
+    box-shadow: 0 20px 60px -20px rgba(0,0,0,0.25);
+  }
+
+  /* Print styles */
+  @media print {
+    body * { visibility: hidden !important; }
+    #resume-print, #resume-print * { visibility: visible !important; }
+    #resume-print { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; }
+  }
+
+  /* Subtle gradient bg */
+  .app-bg {
+    background:
+      radial-gradient(1200px 600px at -10% -20%, rgba(67,97,238,0.12), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgba(139,92,246,0.10), transparent 60%),
+      linear-gradient(180deg, #f6f8ff 0%, #eef1fb 100%);
+  }
+  .dark .app-bg {
+    background:
+      radial-gradient(1200px 600px at -10% -20%, rgba(67,97,238,0.25), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgba(139,92,246,0.18), transparent 60%),
+      linear-gradient(180deg, #0b0f1f 0%, #0a0d1a 100%);
+  }
+</style>
+</head>
+<body class="app-bg min-h-screen text-slate-800 dark:text-slate-100 transition-colors">
+
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef, useMemo } = React;
+
+/* =========================================================
+   Icon helpers (inline SVGs, Heroicons-style)
+========================================================= */
+const Icon = ({ path, className = "w-5 h-5" }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+    strokeWidth="1.8" stroke="currentColor" className={className}>
+    <path strokeLinecap="round" strokeLinejoin="round" d={path} />
+  </svg>
+);
+const I = {
+  download: "M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2",
+  print: "M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v7H6z",
+  copy: "M9 12h9.75M9 16.5h9.75M9 8h9.75M5 6a2 2 0 012-2h7l5 5v11a2 2 0 01-2 2H7a2 2 0 01-2-2V6z",
+  share: "M7.5 12a4.5 4.5 0 100-1.5M16.5 6a4.5 4.5 0 100 9M7.5 12l9-3m-9 4.5l9 3",
+  sun: "M12 3v2m0 14v2m9-9h-2M5 12H3m15.364-6.364l-1.414 1.414M6.05 17.95l-1.414 1.414m0-13.728l1.414 1.414M17.95 17.95l1.414 1.414M12 7a5 5 0 100 10 5 5 0 000-10z",
+  moon: "M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z",
+  plus: "M12 4.5v15m7.5-7.5h-15",
+  trash: "M6 7h12M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2m-7 0v12a2 2 0 002 2h6a2 2 0 002-2V7",
+  user: "M16 14a4 4 0 10-8 0 4 4 0 008 0zM4 21a8 8 0 0116 0",
+  briefcase: "M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2m-9 0h12a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9a2 2 0 012-2z",
+  cap: "M12 14l9-5-9-5-9 5 9 5zm0 0v6m-7-3l7 4 7-4",
+  code: "M16 18l6-6-6-6M8 6l-6 6 6 6",
+  sparkle: "M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6l2.1-2.1",
+  github: "M9 19c-4 1.5-4-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 00-1.3-3.2 4.3 4.3 0 00-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.3 4.3 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21",
+  link: "M13.5 6H18a3 3 0 010 6h-1.5M10.5 18H6a3 3 0 010-6h1.5M8 12h8",
+};
+
+/* =========================================================
+   Constants & helpers
+========================================================= */
+const STORAGE_KEY = "resumeforge.data.v1";
+const THEME_KEY   = "resumeforge.theme";
+const TEMPLATE_KEY = "resumeforge.template";
+
+const TEMPLATES = [
+  { id: "modern",       name: "Modern",       desc: "Clean & minimal" },
+  { id: "professional", name: "Professional", desc: "Corporate style" },
+  { id: "creative",     name: "Creative",     desc: "Colorful sidebar" },
+];
+
+const emptyData = {
+  name: "Alex Johnson",
+  role: "Senior Frontend Engineer",
+  email: "alex.johnson@email.com",
+  phone: "+1 (555) 123-4567",
+  location: "San Francisco, CA",
+  website: "alexjohnson.dev",
+  summary:
+    "Product-minded engineer with 6+ years of experience building delightful, performant web apps. Passionate about design systems, accessibility, and shipping fast.",
+  photo: "", // dataURL
+  skills: ["React", "TypeScript", "Node.js", "Tailwind CSS", "GraphQL"],
+  education: [
+    { school: "Stanford University", degree: "B.S. Computer Science", duration: "2015 — 2019", details: "GPA 3.8 · Dean's List" },
+  ],
+  experience: [
+    {
+      role: "Senior Frontend Engineer", company: "Acme Inc.", duration: "2022 — Present",
+      description: "Led the rebuild of the design system used by 40+ engineers. Reduced bundle size by 38% and improved Lighthouse perf score to 98."
+    },
+    {
+      role: "Frontend Engineer", company: "Globex", duration: "2019 — 2022",
+      description: "Built customer-facing dashboards with React, TypeScript and D3. Mentored 4 junior engineers."
+    }
+  ],
+  projects: [
+    {
+      title: "Pulse Analytics",
+      description: "Realtime analytics dashboard with collaborative filters and customizable widgets.",
+      tech: "React, Tailwind, WebSockets",
+      github: "https://github.com/alex/pulse",
+      demo: "https://pulse.demo.dev"
+    },
+    {
+      title: "Inkwell CMS",
+      description: "Headless CMS with a block-based editor and full-text search.",
+      tech: "Next.js, Postgres, Prisma",
+      github: "https://github.com/alex/inkwell",
+      demo: "https://inkwell.demo.dev"
+    }
+  ]
+};
+
+const getInitials = (name) =>
+  (name || "").trim().split(/\s+/).slice(0,2).map(s=>s[0]?.toUpperCase() || "").join("") || "U";
+
+/* =========================================================
+   Reusable UI atoms
+========================================================= */
+const Field = ({ label, children }) => (
+  <label className="block">
+    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</span>
+    <div className="mt-1.5">{children}</div>
+  </label>
+);
+
+const inputCx =
+  "w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 px-3 py-2.5 text-sm " +
+  "focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition";
+
+const Input = (props) => <input {...props} className={inputCx + " " + (props.className||"")} />;
+const Textarea = (props) => <textarea {...props} className={inputCx + " min-h-[90px] resize-y " + (props.className||"")} />;
+
+const Card = ({ children, className="" }) => (
+  <div className={"rounded-2xl bg-white/80 dark:bg-slate-900/60 backdrop-blur border border-slate-200/60 dark:border-slate-700/60 shadow-sm " + className}>
+    {children}
+  </div>
+);
+
+const SectionTitle = ({ icon, title, action }) => (
+  <div className="flex items-center justify-between mb-4">
+    <div className="flex items-center gap-2.5">
+      <div className="w-9 h-9 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-300 grid place-items-center">
+        <Icon path={icon} className="w-5 h-5" />
+      </div>
+      <h3 className="font-semibold text-slate-800 dark:text-slate-100">{title}</h3>
+    </div>
+    {action}
+  </div>
+);
+
+const Btn = ({ children, variant="primary", className="", ...rest }) => {
+  const base = "inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition active:scale-[.98]";
+  const styles = {
+    primary: "bg-brand-500 hover:bg-brand-600 text-white shadow-glass",
+    ghost: "bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200",
+    outline: "border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800",
+    danger: "bg-rose-500/10 text-rose-600 hover:bg-rose-500/20",
+  };
+  return <button className={`${base} ${styles[variant]} ${className}`} {...rest}>{children}</button>;
+};
+
+/* =========================================================
+   Avatar
+========================================================= */
+const Avatar = ({ photo, name, size = 64, ring = false, light = false }) => {
+  const style = { width: size, height: size };
+  if (photo) {
+    return <img src={photo} alt={name} style={style}
+      className={`rounded-full object-cover ${ring ? "ring-4 ring-white/70" : ""}`} />;
+  }
+  return (
+    <div style={style}
+      className={`rounded-full grid place-items-center font-bold ${light ? "bg-white/20 text-white" : "bg-brand-500 text-white"} ${ring ? "ring-4 ring-white/70" : ""}`}>
+      <span style={{ fontSize: size * 0.38 }}>{getInitials(name)}</span>
+    </div>
+  );
+};
+
+/* =========================================================
+   Skills tag input
+========================================================= */
+const SkillsInput = ({ value, onChange }) => {
+  const [draft, setDraft] = useState("");
+  const add = () => {
+    const v = draft.trim();
+    if (!v) return;
+    if (value.includes(v)) { setDraft(""); return; }
+    onChange([...value, v]);
+    setDraft("");
+  };
+  return (
+    <div>
+      <div className="flex flex-wrap gap-2 mb-2">
+        {value.map((s, i) => (
+          <span key={s+i} className="group inline-flex items-center gap-1.5 rounded-full bg-brand-500/10 text-brand-700 dark:text-brand-200 px-3 py-1 text-xs font-medium animate-fade-in">
+            {s}
+            <button onClick={() => onChange(value.filter((_,idx)=>idx!==i))}
+              className="opacity-60 group-hover:opacity-100 hover:text-rose-500">×</button>
+          </span>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <Input
+          value={draft}
+          onChange={e=>setDraft(e.target.value)}
+          onKeyDown={e=>{ if (e.key==="Enter"){ e.preventDefault(); add(); } }}
+          placeholder="Type a skill and press Enter"
+        />
+        <Btn variant="ghost" onClick={add}><Icon path={I.plus} className="w-4 h-4"/>Add</Btn>
+      </div>
+    </div>
+  );
+};
+
+/* =========================================================
+   Resume templates (preview)
+========================================================= */
+const ResumeModern = ({ d }) => (
+  <div className="paper p-12 font-sans">
+    <header className="flex items-center gap-5 pb-6 border-b border-slate-200">
+      <Avatar photo={d.photo} name={d.name} size={80}/>
+      <div className="flex-1">
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900">{d.name || "Your Name"}</h1>
+        <p className="text-brand-600 font-medium">{d.role || "Your Role"}</p>
+        <p className="text-xs text-slate-500 mt-1">
+          {[d.email, d.phone, d.location, d.website].filter(Boolean).join(" · ")}
+        </p>
+      </div>
+    </header>
+
+    {d.summary && (
+      <section className="mt-6">
+        <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-2">Summary</h2>
+        <p className="text-sm leading-relaxed text-slate-700">{d.summary}</p>
+      </section>
+    )}
+
+    {d.skills.length > 0 && (
+      <section className="mt-6">
+        <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-2">Skills</h2>
+        <div className="flex flex-wrap gap-1.5">
+          {d.skills.map((s,i)=>(
+            <span key={i} className="text-xs rounded-md bg-slate-100 text-slate-700 px-2 py-1">{s}</span>
+          ))}
+        </div>
+      </section>
+    )}
+
+    {d.projects.length > 0 && (
+      <section className="mt-6">
+        <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-3">Projects</h2>
+        <div className="grid grid-cols-2 gap-3">
+          {d.projects.map((p,i)=>(
+            <div key={i} className="rounded-lg border border-slate-200 p-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-slate-900">{p.title || "Project"}</h3>
+                <div className="flex items-center gap-2 text-slate-400">
+                  {p.github && <span className="text-[10px]">GH</span>}
+                  {p.demo && <span className="text-[10px]">Live</span>}
+                </div>
+              </div>
+              <p className="text-xs text-slate-600 mt-1">{p.description}</p>
+              {p.tech && <p className="text-[11px] text-brand-600 mt-1">{p.tech}</p>}
+            </div>
+          ))}
+        </div>
+      </section>
+    )}
+
+    {d.experience.length > 0 && (
+      <section className="mt-6">
+        <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-3">Experience</h2>
+        <div className="space-y-3">
+          {d.experience.map((e,i)=>(
+            <div key={i}>
+              <div className="flex justify-between text-sm">
+                <span className="font-semibold text-slate-900">{e.role} <span className="text-slate-500 font-normal">· {e.company}</span></span>
+                <span className="text-slate-500">{e.duration}</span>
+              </div>
+              <p className="text-xs text-slate-600 mt-1">{e.description}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    )}
+
+    {d.education.length > 0 && (
+      <section className="mt-6">
+        <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-3">Education</h2>
+        <div className="space-y-2">
+          {d.education.map((e,i)=>(
+            <div key={i} className="flex justify-between text-sm">
+              <span><span className="font-semibold text-slate-900">{e.school}</span> · {e.degree} {e.details && <span className="text-slate-500">— {e.details}</span>}</span>
+              <span className="text-slate-500">{e.duration}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+    )}
+  </div>
+);
+
+const ResumeProfessional = ({ d }) => (
+  <div className="paper p-12 font-serif">
+    <header className="text-center pb-5 border-b-2 border-slate-900">
+      <h1 className="text-4xl font-bold text-slate-900">{d.name || "Your Name"}</h1>
+      <p className="uppercase tracking-[0.3em] text-xs text-slate-700 mt-2">{d.role}</p>
+      <p className="text-xs text-slate-600 mt-2 font-sans">
+        {[d.email, d.phone, d.location, d.website].filter(Boolean).join("  •  ")}
+      </p>
+    </header>
+
+    <div className="font-sans mt-6 space-y-6 text-sm">
+      {d.summary && <p className="italic text-slate-700">{d.summary}</p>}
+
+      {d.experience.length > 0 && (
+        <section>
+          <h2 className="font-serif text-lg font-bold border-b border-slate-300 pb-1 mb-2">Professional Experience</h2>
+          {d.experience.map((e,i)=>(
+            <div key={i} className="mb-3">
+              <div className="flex justify-between">
+                <span className="font-semibold">{e.role}, {e.company}</span>
+                <span className="text-slate-600">{e.duration}</span>
+              </div>
+              <p className="text-slate-700 text-[13px] mt-1">{e.description}</p>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {d.projects.length > 0 && (
+        <section>
+          <h2 className="font-serif text-lg font-bold border-b border-slate-300 pb-1 mb-2">Selected Projects</h2>
+          {d.projects.map((p,i)=>(
+            <div key={i} className="mb-2">
+              <p className="font-semibold">{p.title} <span className="text-slate-600 font-normal">— {p.tech}</span></p>
+              <p className="text-[13px] text-slate-700">{p.description}</p>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {d.education.length > 0 && (
+        <section>
+          <h2 className="font-serif text-lg font-bold border-b border-slate-300 pb-1 mb-2">Education</h2>
+          {d.education.map((e,i)=>(
+            <div key={i} className="flex justify-between">
+              <span><b>{e.school}</b>, {e.degree} {e.details && `— ${e.details}`}</span>
+              <span className="text-slate-600">{e.duration}</span>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {d.skills.length > 0 && (
+        <section>
+          <h2 className="font-serif text-lg font-bold border-b border-slate-300 pb-1 mb-2">Skills</h2>
+          <p className="text-slate-700">{d.skills.join(" • ")}</p>
+        </section>
+      )}
+    </div>
+  </div>
+);
+
+const ResumeCreative = ({ d }) => (
+  <div className="paper font-sans flex" style={{minHeight:'1123px'}}>
+    {/* Sidebar */}
+    <aside className="w-1/3 bg-gradient-to-b from-brand-600 to-indigo-700 text-white p-8">
+      <div className="flex flex-col items-center text-center">
+        <Avatar photo={d.photo} name={d.name} size={110} ring light={!d.photo}/>
+        <h1 className="text-2xl font-bold mt-4 leading-tight">{d.name || "Your Name"}</h1>
+        <p className="text-brand-100 text-sm mt-1">{d.role}</p>
+      </div>
+
+      <div className="mt-8 space-y-5 text-sm">
+        <div>
+          <h3 className="uppercase text-[10px] tracking-[0.25em] text-brand-200 mb-2">Contact</h3>
+          <ul className="space-y-1 text-brand-50">
+            {d.email && <li>{d.email}</li>}
+            {d.phone && <li>{d.phone}</li>}
+            {d.location && <li>{d.location}</li>}
+            {d.website && <li>{d.website}</li>}
+          </ul>
+        </div>
+
+        {d.skills.length > 0 && (
+          <div>
+            <h3 className="uppercase text-[10px] tracking-[0.25em] text-brand-200 mb-2">Skills</h3>
+            <div className="flex flex-wrap gap-1.5">
+              {d.skills.map((s,i)=>(
+                <span key={i} className="text-[11px] bg-white/15 rounded-full px-2 py-1">{s}</span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {d.education.length > 0 && (
+          <div>
+            <h3 className="uppercase text-[10px] tracking-[0.25em] text-brand-200 mb-2">Education</h3>
+            {d.education.map((e,i)=>(
+              <div key={i} className="mb-2">
+                <p className="font-semibold">{e.school}</p>
+                <p className="text-brand-100 text-xs">{e.degree}</p>
+                <p className="text-brand-200 text-[11px]">{e.duration}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </aside>
+
+    {/* Main */}
+    <main className="flex-1 p-10 text-slate-800">
+      {d.summary && (
+        <section>
+          <h2 className="text-brand-600 font-bold uppercase tracking-[0.2em] text-xs mb-2">About</h2>
+          <p className="text-sm leading-relaxed">{d.summary}</p>
+        </section>
+      )}
+
+      {d.experience.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-brand-600 font-bold uppercase tracking-[0.2em] text-xs mb-3">Experience</h2>
+          <div className="border-l-2 border-brand-200 pl-4 space-y-4">
+            {d.experience.map((e,i)=>(
+              <div key={i} className="relative">
+                <span className="absolute -left-[22px] top-1.5 w-3 h-3 rounded-full bg-brand-500 ring-4 ring-brand-100"></span>
+                <div className="flex justify-between text-sm">
+                  <p className="font-semibold">{e.role} · <span className="font-normal text-slate-600">{e.company}</span></p>
+                  <p className="text-slate-500 text-xs">{e.duration}</p>
+                </div>
+                <p className="text-xs text-slate-600 mt-1">{e.description}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {d.projects.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-brand-600 font-bold uppercase tracking-[0.2em] text-xs mb-3">Projects</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {d.projects.map((p,i)=>(
+              <div key={i} className="rounded-xl border border-slate-200 p-3 hover:shadow-md transition">
+                <p className="font-semibold text-sm">{p.title}</p>
+                <p className="text-xs text-slate-600 mt-1">{p.description}</p>
+                <p className="text-[11px] text-brand-600 mt-1">{p.tech}</p>
+                <div className="flex gap-2 mt-2 text-[10px] text-slate-500">
+                  {p.github && <span>● GitHub</span>}
+                  {p.demo && <span>● Live</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </main>
+  </div>
+);
+
+const ResumePreview = ({ data, template }) => {
+  if (template === "professional") return <ResumeProfessional d={data} />;
+  if (template === "creative") return <ResumeCreative d={data} />;
+  return <ResumeModern d={data} />;
+};
+
+/* =========================================================
+   Main App
+========================================================= */
+function App() {
+  const [data, setData] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) return { ...emptyData, ...JSON.parse(saved) };
+    } catch {}
+    return emptyData;
+  });
+  const [template, setTemplate] = useState(() => localStorage.getItem(TEMPLATE_KEY) || "modern");
+  const [dark, setDark] = useState(() => localStorage.getItem(THEME_KEY) === "dark");
+  const [toast, setToast] = useState("");
+
+  const resumeRef = useRef(null);
+  const fileRef = useRef(null);
+
+  // Persist
+  useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }, [data]);
+  useEffect(() => { localStorage.setItem(TEMPLATE_KEY, template); }, [template]);
+  useEffect(() => {
+    localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
+
+  // Hash-based "shareable link" sim
+  useEffect(() => {
+    if (location.hash.startsWith("#share=")) {
+      try {
+        const decoded = JSON.parse(atob(decodeURIComponent(location.hash.slice(7))));
+        setData(prev => ({ ...prev, ...decoded }));
+        showToast("Loaded shared resume");
+      } catch {}
+    }
+  }, []);
+
+  const showToast = (msg) => {
+    setToast(msg);
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => setToast(""), 2200);
+  };
+
+  const update = (patch) => setData(d => ({ ...d, ...patch }));
+
+  /* ----- Education / Experience / Projects helpers ----- */
+  const updateList = (key, idx, patch) =>
+    setData(d => ({ ...d, [key]: d[key].map((it,i)=> i===idx ? {...it, ...patch} : it) }));
+  const addItem = (key, blank) =>
+    setData(d => ({ ...d, [key]: [...d[key], blank] }));
+  const removeItem = (key, idx) =>
+    setData(d => ({ ...d, [key]: d[key].filter((_,i)=>i!==idx) }));
+
+  /* ----- Photo upload ----- */
+  const onPhoto = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => update({ photo: reader.result });
+    reader.readAsDataURL(file);
+  };
+
+  /* ----- PDF export (high fidelity using html2canvas) ----- */
+  const downloadPDF = async () => {
+    const node = resumeRef.current;
+    if (!node) return;
+    showToast("Generating PDF…");
+    const canvas = await html2canvas(node, { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
+    const imgData = canvas.toDataURL("image/jpeg", 0.95);
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: "pt", format: "a4" });
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+    const imgW = pageW;
+    const imgH = (canvas.height * imgW) / canvas.width;
+
+    let heightLeft = imgH;
+    let position = 0;
+    pdf.addImage(imgData, "JPEG", 0, position, imgW, imgH);
+    heightLeft -= pageH;
+    while (heightLeft > 0) {
+      position = heightLeft - imgH;
+      pdf.addPage();
+      pdf.addImage(imgData, "JPEG", 0, position, imgW, imgH);
+      heightLeft -= pageH;
+    }
+    pdf.save(`${(data.name||"resume").replace(/\s+/g,"_")}.pdf`);
+    showToast("PDF downloaded");
+  };
+
+  /* ----- Copy as text ----- */
+  const copyText = async () => {
+    const lines = [
+      data.name, data.role, [data.email, data.phone, data.location, data.website].filter(Boolean).join(" · "),
+      "", "SUMMARY", data.summary,
+      "", "SKILLS", data.skills.join(", "),
+      "", "EXPERIENCE",
+      ...data.experience.map(e => `• ${e.role} — ${e.company} (${e.duration})\n  ${e.description}`),
+      "", "PROJECTS",
+      ...data.projects.map(p => `• ${p.title}: ${p.description}\n  Tech: ${p.tech}\n  ${p.github} | ${p.demo}`),
+      "", "EDUCATION",
+      ...data.education.map(e => `• ${e.school} — ${e.degree} (${e.duration}) ${e.details||""}`),
+    ];
+    await navigator.clipboard.writeText(lines.join("\n"));
+    showToast("Copied as plain text");
+  };
+
+  /* ----- Share link ----- */
+  const shareLink = async () => {
+    const slim = { ...data, photo: "" }; // drop heavy photo for URL
+    const encoded = btoa(JSON.stringify(slim));
+    const url = `${location.origin}${location.pathname}#share=${encodeURIComponent(encoded)}`;
+    await navigator.clipboard.writeText(url);
+    showToast("Shareable link copied");
+  };
+
+  /* ----- Reset ----- */
+  const resetAll = () => {
+    if (confirm("Reset all fields to demo data?")) setData(emptyData);
+  };
+
+  return (
+    <div className="min-h-screen">
+      {/* Top Nav */}
+      <header className="sticky top-0 z-30 backdrop-blur bg-white/70 dark:bg-slate-950/60 border-b border-slate-200/60 dark:border-slate-800/60">
+        <div className="max-w-[1400px] mx-auto px-5 py-3 flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-indigo-600 grid place-items-center text-white">
+              <Icon path={I.sparkle} className="w-5 h-5"/>
+            </div>
+            <div>
+              <p className="font-bold leading-none">ResumeForge</p>
+              <p className="text-[10px] text-slate-500 uppercase tracking-widest">Premium Resume Builder</p>
+            </div>
+          </div>
+
+          <div className="ml-auto flex items-center gap-2">
+            <Btn variant="ghost" onClick={copyText}><Icon path={I.copy} className="w-4 h-4"/>Copy</Btn>
+            <Btn variant="ghost" onClick={shareLink}><Icon path={I.share} className="w-4 h-4"/>Share</Btn>
+            <Btn variant="ghost" onClick={()=>window.print()}><Icon path={I.print} className="w-4 h-4"/>Print</Btn>
+            <Btn onClick={downloadPDF}><Icon path={I.download} className="w-4 h-4"/>Download PDF</Btn>
+            <button
+              onClick={()=>setDark(v=>!v)}
+              className="ml-1 w-9 h-9 grid place-items-center rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              title="Toggle theme">
+              <Icon path={dark ? I.sun : I.moon} className="w-4 h-4"/>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-[1400px] mx-auto px-5 py-6 grid lg:grid-cols-2 gap-6">
+        {/* LEFT — Form */}
+        <div className="space-y-5 animate-fade-in">
+          {/* Template picker */}
+          <Card className="p-5">
+            <SectionTitle icon={I.sparkle} title="Choose a Template" />
+            <div className="grid grid-cols-3 gap-3">
+              {TEMPLATES.map(t => (
+                <button key={t.id} onClick={()=>setTemplate(t.id)}
+                  className={`text-left rounded-xl border p-3 transition hover:-translate-y-0.5 hover:shadow ${
+                    template===t.id
+                      ? "border-brand-500 ring-2 ring-brand-500/30 bg-brand-50/60 dark:bg-brand-500/10"
+                      : "border-slate-200 dark:border-slate-700"
+                  }`}>
+                  <div className={`h-16 rounded-md mb-2 ${
+                    t.id==='modern' ? 'bg-gradient-to-br from-slate-100 to-slate-200'
+                    : t.id==='professional' ? 'bg-gradient-to-br from-amber-50 to-stone-200'
+                    : 'bg-gradient-to-br from-brand-500 to-indigo-600'}`}/>
+                  <p className="font-semibold text-sm">{t.name}</p>
+                  <p className="text-xs text-slate-500">{t.desc}</p>
+                </button>
+              ))}
+            </div>
+          </Card>
+
+          {/* Personal info */}
+          <Card className="p-5">
+            <SectionTitle icon={I.user} title="Personal Information"
+              action={<Btn variant="danger" onClick={resetAll}><Icon path={I.trash} className="w-4 h-4"/>Reset</Btn>}/>
+            <div className="flex items-center gap-4 mb-4">
+              <Avatar photo={data.photo} name={data.name} size={72}/>
+              <div className="flex gap-2">
+                <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onPhoto}/>
+                <Btn variant="outline" onClick={()=>fileRef.current?.click()}>Upload Photo</Btn>
+                {data.photo && <Btn variant="ghost" onClick={()=>update({photo:""})}>Remove</Btn>}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Full Name"><Input value={data.name} onChange={e=>update({name:e.target.value})}/></Field>
+              <Field label="Role / Title"><Input value={data.role} onChange={e=>update({role:e.target.value})}/></Field>
+              <Field label="Email"><Input type="email" value={data.email} onChange={e=>update({email:e.target.value})}/></Field>
+              <Field label="Phone"><Input value={data.phone} onChange={e=>update({phone:e.target.value})}/></Field>
+              <Field label="Location"><Input value={data.location} onChange={e=>update({location:e.target.value})}/></Field>
+              <Field label="Website"><Input value={data.website} onChange={e=>update({website:e.target.value})}/></Field>
+            </div>
+            <div className="mt-3">
+              <Field label="Professional Summary">
+                <Textarea value={data.summary} onChange={e=>update({summary:e.target.value})} />
+              </Field>
+            </div>
+          </Card>
+
+          {/* Skills */}
+          <Card className="p-5">
+            <SectionTitle icon={I.code} title="Skills"/>
+            <SkillsInput value={data.skills} onChange={(skills)=>update({skills})}/>
+          </Card>
+
+          {/* Experience */}
+          <Card className="p-5">
+            <SectionTitle icon={I.briefcase} title="Experience"
+              action={<Btn variant="ghost" onClick={()=>addItem("experience", {role:"",company:"",duration:"",description:""})}>
+                <Icon path={I.plus} className="w-4 h-4"/>Add
+              </Btn>}/>
+            <div className="space-y-3">
+              {data.experience.map((e,i)=>(
+                <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 animate-slide-up">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Input placeholder="Role" value={e.role} onChange={ev=>updateList("experience",i,{role:ev.target.value})}/>
+                    <Input placeholder="Company" value={e.company} onChange={ev=>updateList("experience",i,{company:ev.target.value})}/>
+                    <Input placeholder="Duration (e.g. 2022 — Present)" className="col-span-2" value={e.duration} onChange={ev=>updateList("experience",i,{duration:ev.target.value})}/>
+                    <Textarea placeholder="Description / achievements" className="col-span-2" value={e.description} onChange={ev=>updateList("experience",i,{description:ev.target.value})}/>
+                  </div>
+                  <div className="flex justify-end mt-2">
+                    <Btn variant="danger" onClick={()=>removeItem("experience",i)}><Icon path={I.trash} className="w-4 h-4"/>Remove</Btn>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          {/* Projects */}
+          <Card className="p-5">
+            <SectionTitle icon={I.code} title="Projects"
+              action={<Btn variant="ghost" onClick={()=>addItem("projects",{title:"",description:"",tech:"",github:"",demo:""})}>
+                <Icon path={I.plus} className="w-4 h-4"/>Add Project
+              </Btn>}/>
+            <div className="grid sm:grid-cols-2 gap-3">
+              {data.projects.map((p,i)=>(
+                <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2 hover:shadow-md transition animate-slide-up">
+                  <Input placeholder="Project title" value={p.title} onChange={ev=>updateList("projects",i,{title:ev.target.value})}/>
+                  <Textarea placeholder="Description" value={p.description} onChange={ev=>updateList("projects",i,{description:ev.target.value})}/>
+                  <Input placeholder="Tech stack" value={p.tech} onChange={ev=>updateList("projects",i,{tech:ev.target.value})}/>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Input placeholder="GitHub URL" value={p.github} onChange={ev=>updateList("projects",i,{github:ev.target.value})}/>
+                    <Input placeholder="Live demo URL" value={p.demo} onChange={ev=>updateList("projects",i,{demo:ev.target.value})}/>
+                  </div>
+                  <div className="flex justify-end">
+                    <Btn variant="danger" onClick={()=>removeItem("projects",i)}><Icon path={I.trash} className="w-4 h-4"/>Remove</Btn>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          {/* Education */}
+          <Card className="p-5">
+            <SectionTitle icon={I.cap} title="Education"
+              action={<Btn variant="ghost" onClick={()=>addItem("education",{school:"",degree:"",duration:"",details:""})}>
+                <Icon path={I.plus} className="w-4 h-4"/>Add
+              </Btn>}/>
+            <div className="space-y-3">
+              {data.education.map((e,i)=>(
+                <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 grid grid-cols-2 gap-2 animate-slide-up">
+                  <Input placeholder="School" value={e.school} onChange={ev=>updateList("education",i,{school:ev.target.value})}/>
+                  <Input placeholder="Degree" value={e.degree} onChange={ev=>updateList("education",i,{degree:ev.target.value})}/>
+                  <Input placeholder="Duration" value={e.duration} onChange={ev=>updateList("education",i,{duration:ev.target.value})}/>
+                  <Input placeholder="Details (GPA, honors)" value={e.details} onChange={ev=>updateList("education",i,{details:ev.target.value})}/>
+                  <div className="col-span-2 flex justify-end">
+                    <Btn variant="danger" onClick={()=>removeItem("education",i)}><Icon path={I.trash} className="w-4 h-4"/>Remove</Btn>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+
+        {/* RIGHT — Live Preview */}
+        <div className="lg:sticky lg:top-20 lg:self-start animate-fade-in">
+          <div className="flex items-center justify-between mb-3 px-1">
+            <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Live Preview · {TEMPLATES.find(t=>t.id===template)?.name}</p>
+            <p className="text-xs text-slate-400">Auto-saved</p>
+          </div>
+          <div className="overflow-auto max-h-[calc(100vh-7rem)] rounded-2xl">
+            <div id="resume-print" ref={resumeRef}>
+              <ResumePreview data={data} template={template}/>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      {/* Toast */}
+      {toast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-sm px-4 py-2.5 rounded-full shadow-lg animate-slide-up">
+          {toast}
+        </div>
+      )}
+
+      <footer className="text-center text-xs text-slate-500 py-6">
+        Built with React, Tailwind & jsPDF · Your data stays in your browser
+      </footer>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
