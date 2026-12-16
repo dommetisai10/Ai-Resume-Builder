@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>ResumeForge — Premium Resume Builder</title>
+<title>ResumeForge AI — Premium Single-File Resume Builder &amp; Career Studio</title>
 
 <!-- Tailwind CSS -->
 <script src="https://cdn.tailwindcss.com"></script>
@@ -33,70 +33,64 @@
         boxShadow: {
           'glass': '0 10px 30px -10px rgba(67, 97, 238, 0.35)',
         },
-        animation: {
-          'fade-in': 'fadeIn 0.4s ease-out',
-          'slide-up': 'slideUp 0.35s ease-out',
-        },
-        keyframes: {
-          fadeIn: { '0%': {opacity:0}, '100%':{opacity:1} },
-          slideUp: { '0%': {opacity:0, transform:'translateY(8px)'}, '100%': {opacity:1, transform:'translateY(0)'} },
-        }
       }
     }
-  }
+  };
 </script>
 
-<!-- Fonts -->
+<!-- Google Fonts -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
 
-<!-- React + Babel -->
+<!-- React 18 + Babel 7 (pinned to v7 for classic JSX runtime compatibility) -->
 <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
 
-<!-- jsPDF + html2canvas for high-fidelity PDF export -->
+<!-- jsPDF + html2canvas for high-fidelity multi-page A4 PDF export -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
 <style>
   html, body { font-family: 'Inter', sans-serif; }
-  /* Custom scrollbar */
-  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
   ::-webkit-scrollbar-thumb { background: #c9d3ff; border-radius: 8px; }
   .dark ::-webkit-scrollbar-thumb { background: #2a2f4a; }
   ::-webkit-scrollbar-track { background: transparent; }
 
-  /* Resume canvas paper */
   .paper {
-    background: white;
+    background: #ffffff;
     color: #111827;
     width: 100%;
-    min-height: 1123px; /* approx A4 at 96dpi */
-    box-shadow: 0 20px 60px -20px rgba(0,0,0,0.25);
+    min-height: 1123px;
+    box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.22);
   }
 
-  /* Print styles */
   @media print {
     body * { visibility: hidden !important; }
     #resume-print, #resume-print * { visibility: visible !important; }
-    #resume-print { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; }
+    #resume-print { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none !important; }
   }
 
-  /* Subtle gradient bg */
   .app-bg {
     background:
-      radial-gradient(1200px 600px at -10% -20%, rgba(67,97,238,0.12), transparent 60%),
-      radial-gradient(900px 500px at 110% 10%, rgba(139,92,246,0.10), transparent 60%),
+      radial-gradient(1200px 600px at -10% -20%, rgba(67, 97, 238, 0.11), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgba(139, 92, 246, 0.09), transparent 60%),
       linear-gradient(180deg, #f6f8ff 0%, #eef1fb 100%);
   }
   .dark .app-bg {
     background:
-      radial-gradient(1200px 600px at -10% -20%, rgba(67,97,238,0.25), transparent 60%),
-      radial-gradient(900px 500px at 110% 10%, rgba(139,92,246,0.18), transparent 60%),
+      radial-gradient(1200px 600px at -10% -20%, rgba(67, 97, 238, 0.22), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgba(139, 92, 246, 0.16), transparent 60%),
       linear-gradient(180deg, #0b0f1f 0%, #0a0d1a 100%);
   }
+
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .animate-enter { animation: fadeSlide 0.22s ease-out; }
 </style>
 </head>
 <body class="app-bg min-h-screen text-slate-800 dark:text-slate-100 transition-colors">
@@ -107,7 +101,1141 @@
 const { useState, useEffect, useRef, useMemo } = React;
 
 /* =========================================================
-   Icon helpers (inline SVGs, Heroicons-style)
+   PART 1: Built-in Resume Intelligence & ATS Engine
+   - Works 100% locally with zero API keys
+   - Never invents qualifications, companies, degrees, or metrics
+   - Optionally connects to /api/ai when a secure backend is active
+========================================================= */
+const AI = (() => {
+  const TECH_SKILLS = [
+    "JavaScript", "TypeScript", "Python", "Java", "C++", "C#", "Go", "Rust", "SQL", "HTML", "CSS",
+    "React", "Next.js", "Vue", "Angular", "Svelte", "Redux", "Tailwind CSS", "Bootstrap",
+    "Node.js", "Express", "Django", "Flask", "FastAPI", "Spring Boot", ".NET", "GraphQL", "REST API",
+    "PostgreSQL", "MySQL", "MongoDB", "Redis", "SQLite", "Firebase", "Supabase", "Prisma",
+    "Docker", "Kubernetes", "AWS", "Azure", "GCP", "Terraform", "CI/CD", "Git", "GitHub Actions", "Linux",
+    "Machine Learning", "Deep Learning", "TensorFlow", "PyTorch", "Scikit-learn", "Pandas", "NumPy",
+    "Data Analysis", "Power BI", "Tableau", "Excel", "NLP", "LLM", "RAG", "LangChain",
+    "Jest", "Playwright", "Cypress", "Unit Testing", "Agile", "Scrum", "Microservices",
+    "Figma", "UI/UX", "Accessibility", "WebSockets", "Performance Optimization"
+  ];
+
+  const SOFT_SKILLS = [
+    "Problem Solving", "Team Collaboration", "Technical Communication", "Agile Delivery",
+    "Code Review", "Mentorship", "Cross-Functional Collaboration", "Ownership",
+    "System Design", "Time Management", "Stakeholder Management", "Analytical Thinking"
+  ];
+
+  const ACTION_VERBS = [
+    "Built", "Engineered", "Developed", "Designed", "Implemented", "Architected",
+    "Led", "Managed", "Owned", "Executed", "Contributed", "Supported", "Leveraged",
+    "Optimized", "Streamlined", "Automated", "Delivered", "Launched",
+    "Reduced", "Improved", "Mentored", "Collaborated", "Integrated", "Migrated",
+    "Tested", "Refactored", "Analyzed", "Created", "Spearheaded", "Deployed"
+  ];
+
+  const WEAK_REPLACEMENTS = [
+    [/\bresponsible for\s+/gi, "Managed "],
+    [/\bhelped with\s+/gi, "Contributed to "],
+    [/\bhelped to\s+/gi, "Supported initiatives to "],
+    [/\bworked on\s+/gi, "Developed "],
+    [/\bworked with\s+/gi, "Collaborated using "],
+    [/\bwas part of\s+/gi, "Collaborated in "],
+    [/\btasked with\s+/gi, "Executed "],
+    [/\bdid\s+/gi, "Executed "],
+    [/\bmade\s+/gi, "Built "],
+    [/\bused\s+/gi, "Leveraged "],
+    [/\bhandled\s+/gi, "Owned "]
+  ];
+
+  const TYPO_FIXES = [
+    [/\brecieve\b/gi, "receive"],
+    [/\bseperate\b/gi, "separate"],
+    [/\boccured\b/gi, "occurred"],
+    [/\bmanagment\b/gi, "management"],
+    [/\bdevelopement\b/gi, "development"],
+    [/\bexperiance\b/gi, "experience"],
+    [/\blangauge\b/gi, "language"],
+    [/\btecnology\b/gi, "technology"],
+    [/\bdatabse\b/gi, "database"],
+    [/\bproficientcy\b/gi, "proficiency"],
+    [/\bteh\b/gi, "the"],
+    [/\b(\w+)\s+\1\b/gi, "$1"]
+  ];
+
+  const ROLE_PROFILES = [
+    { role: "Frontend Engineer", keywords: ["react", "javascript", "typescript", "html", "css", "tailwind css", "next.js", "vue", "angular", "ui/ux", "accessibility", "figma"] },
+    { role: "Full-Stack Developer", keywords: ["react", "node.js", "typescript", "javascript", "sql", "postgresql", "mongodb", "express", "rest api", "graphql", "docker", "next.js"] },
+    { role: "Backend Engineer", keywords: ["node.js", "python", "java", "go", "express", "fastapi", "django", "spring boot", "postgresql", "mysql", "redis", "microservices", "rest api", "docker"] },
+    { role: "AI / ML Engineer", keywords: ["python", "machine learning", "deep learning", "tensorflow", "pytorch", "nlp", "llm", "rag", "langchain", "scikit-learn", "fastapi"] },
+    { role: "Data Analyst", keywords: ["sql", "python", "excel", "power bi", "tableau", "pandas", "numpy", "data analysis", "postgresql"] },
+    { role: "Cloud / DevOps Engineer", keywords: ["docker", "kubernetes", "aws", "azure", "gcp", "terraform", "ci/cd", "linux", "github actions"] },
+    { role: "QA / Automation Engineer", keywords: ["jest", "playwright", "cypress", "unit testing", "javascript", "typescript", "python", "ci/cd"] },
+    { role: "Junior Software Engineer", keywords: ["javascript", "python", "java", "git", "html", "css", "sql", "react", "node.js", "problem solving"] }
+  ];
+
+  const STOPWORDS = new Set([
+    "a", "an", "the", "and", "or", "but", "in", "on", "at", "to", "for", "of", "with", "by", "from",
+    "as", "is", "are", "was", "were", "be", "been", "being", "have", "has", "had", "do", "does", "did",
+    "will", "would", "could", "should", "may", "might", "must", "can", "we", "you", "our", "your", "they",
+    "their", "this", "that", "these", "those", "it", "its", "about", "into", "through", "during", "before",
+    "after", "above", "below", "between", "under", "over", "all", "any", "both", "each", "few", "more",
+    "most", "other", "some", "such", "no", "not", "only", "own", "same", "so", "than", "too", "very",
+    "just", "also", "who", "what", "when", "where", "why", "how", "work", "working", "role", "team",
+    "experience", "years", "year", "looking", "seeking", "strong", "ability", "skills", "knowledge",
+    "required", "preferred", "responsibilities", "qualifications", "candidate", "company", "join"
+  ]);
+
+  const safeArray = (v) => (Array.isArray(v) ? v : []);
+  const safeStr = (v) => (typeof v === "string" ? v.trim() : "");
+  const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  function containsKeyword(haystackLower, keyword) {
+    const kw = keyword.toLowerCase();
+    if (kw.includes("+") || kw.includes("#") || kw.includes(".")) return haystackLower.includes(kw);
+    return new RegExp(`(^|[^a-z0-9])${escapeRegex(kw)}([^a-z0-9]|$)`, "i").test(haystackLower);
+  }
+
+  function extractKnownSkills(text) {
+    const lower = (text || "").toLowerCase();
+    return [...TECH_SKILLS, ...SOFT_SKILLS].filter((s) => containsKeyword(lower, s));
+  }
+
+  function collectResumeText(resume) {
+    return [
+      resume.name, resume.role, resume.targetRole, resume.summary,
+      safeArray(resume.skills).join(" "),
+      ...safeArray(resume.experience).map((e) => `${e.role || ""} ${e.company || ""} ${e.duration || ""} ${e.description || ""}`),
+      ...safeArray(resume.projects).map((p) => `${p.title || ""} ${p.description || ""} ${p.tech || ""}`),
+      ...safeArray(resume.education).map((e) => `${e.school || ""} ${e.degree || ""} ${e.details || ""}`),
+      ...safeArray(resume.certifications).map((c) => `${c.name || ""} ${c.issuer || ""} ${c.year || ""}`),
+      ...safeArray(resume.achievements).map((a) => `${a.title || ""} ${a.description || ""}`)
+    ].filter(Boolean).join("\n");
+  }
+
+  const sentenceCase = (str) => {
+    const t = safeStr(str).replace(/\s+/g, " ");
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) : "";
+  };
+  const ensurePeriod = (str) => (!str ? "" : /[.!?]$/.test(str) ? str : `${str}.`);
+
+  function generateSummary(resume) {
+    const level = resume.careerLevel || "experienced";
+    const role = safeStr(resume.targetRole) || safeStr(resume.role) || "Software Professional";
+    const skills = safeArray(resume.skills).filter(Boolean);
+    const topSkills = skills.slice(0, 5);
+    const exp = safeArray(resume.experience).filter((e) => safeStr(e.role) || safeStr(e.company));
+    const proj = safeArray(resume.projects).filter((p) => safeStr(p.title));
+    const edu = safeArray(resume.education).filter((e) => safeStr(e.degree) || safeStr(e.school));
+    const certs = safeArray(resume.certifications).filter((c) => safeStr(c.name));
+    const parts = [];
+    const tips = [];
+
+    if (level === "fresher") {
+      const eduPart = edu.length
+        ? `${safeStr(edu[0].degree) || "Graduate"}${safeStr(edu[0].school) ? ` from ${safeStr(edu[0].school)}` : ""}`
+        : "Motivated entry-level candidate";
+      parts.push(`${eduPart} targeting a ${role} position.`);
+      if (topSkills.length) parts.push(`Hands-on foundation in ${topSkills.join(", ")}.`);
+      if (proj.length) parts.push(`Demonstrated practical problem-solving through projects including ${proj.slice(0, 2).map((p) => safeStr(p.title)).join(" and ")}.`);
+      if (certs.length) parts.push(`Completed ${safeStr(certs[0].name)}${safeStr(certs[0].issuer) ? ` (${safeStr(certs[0].issuer)})` : ""}.`);
+      if (!proj.length) tips.push("Add 2-3 academic or personal projects with tech stacks to strengthen a fresher summary.");
+    } else if (level === "career_switcher") {
+      const priorRole = exp.length ? safeStr(exp[0].role) : "prior professional experience";
+      parts.push(`Adaptable professional transitioning into ${role}, bringing transferable strengths from ${priorRole}.`);
+      if (topSkills.length) parts.push(`Equipped with practical skills in ${topSkills.join(", ")}.`);
+      if (proj.length) parts.push(`Applied target-domain skills in ${proj.slice(0, 2).map((p) => safeStr(p.title)).join(" and ")}.`);
+      if (certs.length) parts.push(`Certified in ${certs.slice(0, 2).map((c) => safeStr(c.name)).join(", ")}.`);
+      tips.push("Highlight how your prior problem-solving transfers directly to your target role.");
+    } else {
+      const currentRole = exp.length && safeStr(exp[0].role) ? safeStr(exp[0].role) : role;
+      const companies = exp.map((e) => safeStr(e.company)).filter(Boolean).slice(0, 2);
+      const companyClause = companies.length ? ` with experience at ${companies.join(" and ")}` : "";
+      parts.push(`Results-oriented ${currentRole}${companyClause}${safeStr(resume.targetRole) && safeStr(resume.targetRole) !== currentRole ? `, targeting ${safeStr(resume.targetRole)} roles` : ""}.`);
+      if (topSkills.length) parts.push(`Core strengths across ${topSkills.join(", ")}.`);
+      if (proj.length) parts.push(`Proven track record delivering solutions such as ${proj.slice(0, 2).map((p) => safeStr(p.title)).join(" and ")}.`);
+      if (!exp.some((e) => /\d/.test(e.description || ""))) tips.push("Add real measurable outcomes (e.g., % latency reduction, users served) to experience bullets.");
+    }
+
+    if (!skills.length) tips.push("Add verified technical and soft skills so they appear in your summary.");
+    return { summary: parts.join(" "), tips };
+  }
+
+  function improveText(text, context = "experience") {
+    const raw = safeStr(text);
+    if (!raw) return { improved: "", bullets: [], notes: ["Enter a description first so it can be improved."] };
+
+    const rawLines = raw
+      .split(/\n|(?<=[.!?])\s+/)
+      .map((l) => l.replace(/^[•\-*]\s*/, "").trim())
+      .filter(Boolean);
+
+    const bullets = [];
+    const notes = [];
+    let hadMetric = false;
+
+    for (let line of rawLines) {
+      for (const [pattern, replacement] of TYPO_FIXES) line = line.replace(pattern, replacement);
+      line = line.replace(/\bi\b/g, "").replace(/\b(my|our)\s+/gi, "the ").replace(/\s+/g, " ").trim();
+
+      for (const [pattern, replacement] of WEAK_REPLACEMENTS) {
+        const replaced = line.replace(pattern, replacement);
+        if (replaced !== line) { line = replaced; break; }
+      }
+
+      const firstWord = line.split(/\s+/)[0] || "";
+      const startsWithAction = ACTION_VERBS.some((v) => v.toLowerCase() === firstWord.toLowerCase());
+      if (!startsWithAction && line.length > 3) {
+        const prefix = context === "project" ? "Built" : "Executed";
+        line = `${prefix} ${line.charAt(0).toLowerCase()}${line.slice(1)}`;
+      }
+
+      line = ensurePeriod(sentenceCase(line));
+      if (/\d/.test(line)) hadMetric = true;
+      bullets.push(line);
+    }
+
+    if (!hadMetric) notes.push("Add a real, verifiable metric where accurate (e.g., response time, users served, test coverage %, or hours saved).");
+    if (context === "project") notes.push("Mention the tools/architecture used and the problem the project solved.");
+    return { improved: bullets.map((b) => `• ${b}`).join("\n"), bullets, notes };
+  }
+
+  function suggestSkills(resume) {
+    const existingLower = new Set(safeArray(resume.skills).map((s) => s.toLowerCase().trim()));
+    const fullText = collectResumeText(resume);
+    const mentionedInBody = extractKnownSkills(fullText);
+    const technical = [];
+    const soft = [];
+
+    for (const s of mentionedInBody) {
+      if (!existingLower.has(s.toLowerCase())) {
+        if (SOFT_SKILLS.includes(s)) soft.push(s);
+        else technical.push(s);
+      }
+    }
+
+    const lowerText = fullText.toLowerCase();
+    const relatedRules = [
+      { ifHas: ["react"], suggest: ["TypeScript", "Next.js", "Tailwind CSS", "REST API", "Jest"] },
+      { ifHas: ["node.js", "express"], suggest: ["REST API", "PostgreSQL", "MongoDB", "Docker", "Unit Testing"] },
+      { ifHas: ["python"], suggest: ["SQL", "Git", "FastAPI", "Pandas", "Unit Testing"] },
+      { ifHas: ["sql", "postgresql", "mysql"], suggest: ["Data Analysis", "Performance Optimization"] },
+      { ifHas: ["docker"], suggest: ["CI/CD", "Kubernetes", "Linux", "GitHub Actions"] },
+      { ifHas: ["machine learning", "pytorch", "tensorflow"], suggest: ["Python", "Pandas", "NumPy", "Scikit-learn"] }
+    ];
+
+    for (const rule of relatedRules) {
+      if (rule.ifHas.some((k) => containsKeyword(lowerText, k))) {
+        for (const cand of rule.suggest) {
+          if (!existingLower.has(cand.toLowerCase()) && !technical.includes(cand)) technical.push(cand);
+        }
+      }
+    }
+
+    if (safeArray(resume.experience).length || safeArray(resume.projects).length) {
+      for (const s of ["Problem Solving", "Technical Communication", "Team Collaboration", "Git", "Code Review"]) {
+        if (!existingLower.has(s.toLowerCase())) {
+          if (SOFT_SKILLS.includes(s) && !soft.includes(s)) soft.push(s);
+          if (s === "Git" && !technical.includes(s)) technical.push(s);
+        }
+      }
+    }
+
+    return {
+      technical: technical.slice(0, 8),
+      soft: soft.slice(0, 5),
+      rationale: "Only add skills you have genuinely practiced in coursework, projects, or work."
+    };
+  }
+
+  function checkGrammarAndStyle(resume) {
+    const issues = [];
+    const checkBlock = (section, raw) => {
+      const text = safeStr(raw);
+      if (!text) return;
+      if (/\b(I|my|me|mine)\b/.test(text)) {
+        issues.push({ section, issue: "Contains first-person pronouns ('I', 'my', 'me').", suggestion: "Omit first-person pronouns and start bullets directly with strong action verbs." });
+      }
+      if (/\b(responsible for|helped with|worked on|was part of|etc\.?)\b/i.test(text)) {
+        issues.push({ section, issue: "Uses passive or vague phrasing (e.g. 'responsible for', 'worked on').", suggestion: "Replace with specific action verbs (Built, Engineered, Designed, Delivered)." });
+      }
+      for (const [pattern, fix] of TYPO_FIXES) {
+        if (pattern.test(text)) {
+          issues.push({ section, issue: `Possible spelling or repetition issue near "${text.match(pattern)?.[0]}".`, suggestion: `Replace with "${fix}".` });
+          break;
+        }
+      }
+      if (text.length > 35 && !/[.!?]$/.test(text)) {
+        issues.push({ section, issue: "Missing terminal punctuation.", suggestion: "End statements consistently with periods." });
+      }
+    };
+
+    checkBlock("Summary", resume.summary);
+    safeArray(resume.experience).forEach((e, idx) => checkBlock(`Experience #${idx + 1} (${e.role || "Role"})`, e.description));
+    safeArray(resume.projects).forEach((p, idx) => checkBlock(`Project #${idx + 1} (${p.title || "Project"})`, p.description));
+    safeArray(resume.achievements).forEach((a, idx) => checkBlock(`Achievement #${idx + 1}`, a.description || a.title));
+
+    let polishedSummary = safeStr(resume.summary);
+    for (const [pattern, replacement] of TYPO_FIXES) polishedSummary = polishedSummary.replace(pattern, replacement);
+    polishedSummary = polishedSummary.replace(/\s+/g, " ").trim();
+    if (polishedSummary) polishedSummary = ensurePeriod(sentenceCase(polishedSummary));
+
+    return { issues, polishedSummary };
+  }
+
+  function generateATSPlainText(resume) {
+    const lines = [];
+    lines.push((resume.name || "YOUR NAME").toUpperCase());
+    if (resume.role || resume.targetRole) lines.push(resume.role || resume.targetRole);
+    const contact = [resume.email, resume.phone, resume.location, resume.website, resume.linkedin, resume.github].filter(Boolean).join(" | ");
+    if (contact) lines.push(contact);
+
+    if (safeStr(resume.summary)) lines.push("", "PROFESSIONAL SUMMARY", resume.summary.trim());
+    if (safeArray(resume.skills).length) lines.push("", "TECHNICAL & CORE SKILLS", resume.skills.join(" | "));
+    if (safeArray(resume.experience).length) {
+      lines.push("", "PROFESSIONAL EXPERIENCE");
+      for (const e of resume.experience) {
+        lines.push(`${e.role || "Role"} - ${e.company || "Company"} (${e.duration || ""})`);
+        if (safeStr(e.description)) {
+          e.description.split(/\n+/).forEach((b) => {
+            const clean = b.replace(/^[•\-*]\s*/, "").trim();
+            if (clean) lines.push(`- ${clean}`);
+          });
+        }
+      }
+    }
+    if (safeArray(resume.projects).length) {
+      lines.push("", "PROJECTS");
+      for (const p of resume.projects) {
+        lines.push(`${p.title || "Project"}${p.tech ? ` [${p.tech}]` : ""}`);
+        if (safeStr(p.description)) lines.push(`- ${p.description.trim()}`);
+        const links = [p.github, p.demo].filter(Boolean).join(" | ");
+        if (links) lines.push(`  Links: ${links}`);
+      }
+    }
+    if (safeArray(resume.education).length) {
+      lines.push("", "EDUCATION");
+      for (const ed of resume.education) {
+        lines.push(`${ed.degree || "Degree"} - ${ed.school || "Institution"} (${ed.duration || ""})${ed.details ? ` | ${ed.details}` : ""}`);
+      }
+    }
+    if (safeArray(resume.certifications).length) {
+      lines.push("", "CERTIFICATIONS");
+      for (const c of resume.certifications) {
+        lines.push(`- ${c.name || "Certification"}${c.issuer ? ` - ${c.issuer}` : ""}${c.year ? ` (${c.year})` : ""}`);
+      }
+    }
+    if (safeArray(resume.achievements).length) {
+      lines.push("", "ACHIEVEMENTS");
+      for (const a of resume.achievements) {
+        lines.push(`- ${a.title || "Achievement"}${a.description ? `: ${a.description}` : ""}`);
+      }
+    }
+    return lines.join("\n");
+  }
+
+  function matchJobDescription(resume, jobDescription) {
+    const jd = safeStr(jobDescription);
+    if (!jd) {
+      return {
+        matchScore: 0,
+        matchedKeywords: [],
+        missingKeywords: [],
+        tailoredSummary: resume.summary || "",
+        recommendations: ["Paste a target job description to compare requirements against your resume."]
+      };
+    }
+
+    const resumeLower = collectResumeText(resume).toLowerCase();
+    const jdLower = jd.toLowerCase();
+    const jdKnown = extractKnownSkills(jd);
+
+    const wordFreq = new Map();
+    for (const rawWord of jdLower.split(/[^a-z0-9+#.]+/)) {
+      const w = rawWord.replace(/^\.+|\.+$/g, "");
+      if (w.length < 3 || STOPWORDS.has(w) || /^\d+$/.test(w)) continue;
+      wordFreq.set(w, (wordFreq.get(w) || 0) + 1);
+    }
+
+    const topExtraTerms = [...wordFreq.entries()]
+      .filter(([w, count]) => count >= 2 && !jdKnown.some((k) => k.toLowerCase() === w))
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([w]) => w);
+
+    const candidateKeywords = [];
+    const seen = new Set();
+    for (const k of [...jdKnown, ...topExtraTerms]) {
+      const low = k.toLowerCase();
+      if (!seen.has(low)) { seen.add(low); candidateKeywords.push(k); }
+    }
+
+    const matchedKeywords = [];
+    const missingKeywords = [];
+    for (const kw of candidateKeywords) {
+      if (containsKeyword(resumeLower, kw)) matchedKeywords.push(kw);
+      else missingKeywords.push(kw);
+    }
+
+    const total = matchedKeywords.length + missingKeywords.length;
+    const matchScore = total > 0 ? Math.round((matchedKeywords.length / total) * 100) : 0;
+
+    const verifiedHighlights = matchedKeywords.filter((k) => TECH_SKILLS.some((t) => t.toLowerCase() === k.toLowerCase())).slice(0, 5);
+    const tailoredSummary = generateSummary({
+      ...resume,
+      skills: verifiedHighlights.length ? [...new Set([...verifiedHighlights, ...safeArray(resume.skills)])] : resume.skills
+    }).summary;
+
+    const recommendations = [];
+    if (matchedKeywords.length) recommendations.push(`Emphasize your verified experience with ${matchedKeywords.slice(0, 6).join(", ")} in your summary and top bullets.`);
+    if (missingKeywords.length) recommendations.push(`Missing from resume: ${missingKeywords.slice(0, 6).join(", ")}. Only add skills you genuinely possess.`);
+    if (matchScore >= 75) recommendations.push("Strong overlap! Switch to the ATS-Friendly template and export a tailored copy.");
+    else if (matchScore < 50) recommendations.push("Low keyword overlap. Align tool naming (e.g. Postgres -> PostgreSQL) where applicable or address real skill gaps.");
+
+    return { matchScore, matchedKeywords, missingKeywords, tailoredSummary, recommendations };
+  }
+
+  function analyzeATS(resume, templateId = "modern", jobDescription = "") {
+    const missingSections = [];
+    const formattingWarnings = [];
+    const readabilityTips = [];
+    const keywordSuggestions = [];
+
+    // 1. Contact Completeness (20 pts)
+    let contactPts = 0;
+    if (safeStr(resume.name)) contactPts += 5; else missingSections.push("Full Name");
+    if (safeStr(resume.email) && /\S+@\S+\.\S+/.test(resume.email)) contactPts += 6; else missingSections.push("Valid Email Address");
+    if (safeStr(resume.phone)) contactPts += 5; else missingSections.push("Phone Number");
+    if (safeStr(resume.location) || safeStr(resume.website) || safeStr(resume.linkedin)) contactPts += 4;
+
+    // 2. Summary (15 pts)
+    let summaryPts = 0;
+    const summaryLen = safeStr(resume.summary).split(/\s+/).filter(Boolean).length;
+    if (summaryLen >= 18 && summaryLen <= 85) summaryPts = 15;
+    else if (summaryLen > 0) {
+      summaryPts = 9;
+      readabilityTips.push("Aim for a concise 2-4 sentence summary (20-80 words).");
+    } else missingSections.push("Professional Summary");
+
+    // 3. Skills (15 pts)
+    let skillsPts = 0;
+    const skills = safeArray(resume.skills).filter(Boolean);
+    if (skills.length >= 6) skillsPts = 15;
+    else if (skills.length >= 3) {
+      skillsPts = 10;
+      readabilityTips.push("List 6-14 relevant technical and core skills matching your target role.");
+    } else missingSections.push("Skills section (add at least 5 relevant skills)");
+
+    // 4. Experience & Projects (25 pts)
+    let expProjPts = 0;
+    const exp = safeArray(resume.experience).filter((e) => safeStr(e.role) || safeStr(e.description));
+    const proj = safeArray(resume.projects).filter((p) => safeStr(p.title) || safeStr(p.description));
+    if (exp.length > 0) {
+      expProjPts += 18;
+      if (proj.length > 0) expProjPts += 7;
+    } else if (proj.length >= 2) {
+      expProjPts = 22;
+      if (resume.careerLevel !== "fresher") readabilityTips.push("Add work or internship experience if available, or set profile to Fresher.");
+    } else if (proj.length === 1) {
+      expProjPts = 12;
+      missingSections.push("Additional Projects or Work Experience");
+    } else {
+      missingSections.push("Experience or Projects");
+    }
+
+    // 5. Education (10 pts)
+    let eduPts = 0;
+    const edu = safeArray(resume.education).filter((e) => safeStr(e.school) || safeStr(e.degree));
+    if (edu.length > 0) eduPts = 10;
+    else missingSections.push("Education");
+
+    // 6. Action Verbs & Measurable Impact (15 pts)
+    let impactPts = 0;
+    const allDesc = [
+      ...exp.map((e) => e.description || ""),
+      ...proj.map((p) => p.description || ""),
+      ...safeArray(resume.achievements).map((a) => `${a.title || ""} ${a.description || ""}`)
+    ].join(" ");
+    const usedActionVerbs = ACTION_VERBS.filter((v) => new RegExp(`\\b${v}\\b`, "i").test(allDesc));
+    const hasMetrics = /\d+%|\$\d+|\d+\+|\d+x|\d+\s*(users|ms|sec|hours|days|months|projects|engineers|students)/i.test(allDesc);
+
+    if (usedActionVerbs.length >= 2) impactPts += 8;
+    else readabilityTips.push("Start experience and project bullets with strong action verbs (Built, Engineered, Designed, Reduced).");
+
+    if (hasMetrics) impactPts += 7;
+    else readabilityTips.push("Quantify outcomes with real metrics (%, scale, latency, hours saved) where accurate.");
+
+    // Formatting & Template checks
+    if (templateId === "creative") {
+      formattingWarnings.push("The Creative template uses a two-column colored sidebar and avatar. For strict enterprise ATS portals, switch to 'ATS-Friendly' or 'Minimal'.");
+    }
+    if (resume.photo && templateId !== "ats" && templateId !== "minimal") {
+      formattingWarnings.push("Profile photos can interfere with some legacy ATS parsers; 'ATS-Friendly' and 'Minimal' automatically omit photos.");
+    }
+
+    const wordCount = collectResumeText(resume).split(/\s+/).filter(Boolean).length;
+    if (wordCount < 120) readabilityTips.push(`Word count is low (${wordCount} words). Target 250-650 words of concrete project/experience detail.`);
+    else if (wordCount > 900) readabilityTips.push(`Resume is dense (${wordCount} words). Trim older details to improve recruiter scan speed.`);
+
+    if (safeStr(jobDescription)) keywordSuggestions.push(...matchJobDescription(resume, jobDescription).missingKeywords.slice(0, 8));
+    else keywordSuggestions.push(...suggestSkills(resume).technical.slice(0, 6));
+
+    const breakdown = [
+      { label: "Contact Completeness", earned: contactPts, max: 20, note: "Name, valid email, phone, location/links" },
+      { label: "Professional Summary", earned: summaryPts, max: 15, note: "Concise 20-80 word career overview" },
+      { label: "Skills Coverage", earned: skillsPts, max: 15, note: "6+ verified technical & core skills" },
+      { label: "Experience & Projects", earned: expProjPts, max: 25, note: "Work history and/or substantive projects" },
+      { label: "Education", earned: eduPts, max: 10, note: "Degree, institution, and details" },
+      { label: "Action Verbs & Metrics", earned: impactPts, max: 15, note: "Active verbs + verifiable outcomes" }
+    ];
+
+    const score = Math.max(0, Math.min(100, breakdown.reduce((s, b) => s + b.earned, 0)));
+    const grade = score >= 85 ? "Excellent" : score >= 70 ? "Good" : score >= 50 ? "Needs Improvement" : "Low";
+
+    return {
+      score,
+      grade,
+      wordCount,
+      breakdown,
+      missingSections,
+      formattingWarnings,
+      keywordSuggestions,
+      readabilityTips,
+      atsPlainText: generateATSPlainText(resume)
+    };
+  }
+
+  function runCareerAssistant(resume) {
+    const level = resume.careerLevel || "experienced";
+    const skills = safeArray(resume.skills).filter(Boolean);
+    const projects = safeArray(resume.projects).filter((p) => safeStr(p.title));
+    const exp = safeArray(resume.experience).filter((e) => safeStr(e.role));
+    const certs = safeArray(resume.certifications).filter((c) => safeStr(c.name));
+
+    const advice = [];
+    if (level === "fresher") {
+      advice.push("Place Education and Projects near the top of your resume, directly below your Summary and Skills.");
+      advice.push("Include GitHub repositories (with clear READMEs) and live demo URLs for academic and personal projects.");
+      if (!certs.length) advice.push("Add verified coursework, hackathons, or certifications to strengthen entry-level credibility.");
+      if (projects.length < 2) advice.push("Aim for at least 2-3 substantive projects demonstrating end-to-end problem solving.");
+    } else if (level === "career_switcher") {
+      advice.push("Set a clear Target Role and connect transferable skills from prior experience to recent domain projects.");
+      advice.push("List newly acquired target-role skills first, followed by transferable leadership/analytical strengths.");
+    } else {
+      advice.push("Lead recent roles with measurable engineering or business impact (reliability, speed, cost, team scale).");
+      advice.push("Trim outdated introductory details so your strongest recent work stands out immediately.");
+    }
+
+    const projectImprovements = projects.map((p) => {
+      const desc = safeStr(p.description);
+      const improved = improveText(desc || `Built ${p.title}${p.tech ? ` using ${p.tech}` : ""}`, "project");
+      const hints = [];
+      if (!safeStr(p.tech)) hints.push("specify tech stack");
+      if (!safeStr(p.github) && !safeStr(p.demo)) hints.push("add GitHub or demo link");
+      if (!/\d/.test(desc)) hints.push("note scope or measurable result if known");
+      return {
+        title: p.title,
+        suggestion: `${improved.bullets[0] || desc}${hints.length ? ` (Tip: ${hints.join(", ")}.)` : ""}`
+      };
+    });
+
+    const interviewQuestions = [];
+    projects.slice(0, 2).forEach((p) => {
+      interviewQuestions.push({
+        focus: `Project: ${p.title}`,
+        question: `Walk me through the architecture of "${p.title}"${p.tech ? ` (${p.tech})` : ""}. What was the hardest tradeoff or bug you resolved?`
+      });
+    });
+    exp.slice(0, 2).forEach((e) => {
+      interviewQuestions.push({
+        focus: `Experience: ${e.role}${e.company ? ` @ ${e.company}` : ""}`,
+        question: `In your role as ${e.role}${e.company ? ` at ${e.company}` : ""}, describe a high-impact problem you owned and how you validated the outcome.`
+      });
+    });
+    skills.slice(0, 3).forEach((sk) => {
+      interviewQuestions.push({
+        focus: `Skill: ${sk}`,
+        question: `How have you applied ${sk} in practice, and what common pitfalls or performance considerations do you watch out for?`
+      });
+    });
+
+    const resumeLower = collectResumeText(resume).toLowerCase();
+    const recommendedRoles = ROLE_PROFILES.map((prof) => {
+      const hits = prof.keywords.filter((kw) => containsKeyword(resumeLower, kw));
+      return { role: prof.role, hits, score: hits.length / prof.keywords.length };
+    })
+      .filter((r) => r.hits.length >= 2)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4)
+      .map((r) => ({ role: r.role, reason: `Matches ${r.hits.length} verified skills in your resume: ${r.hits.slice(0, 5).join(", ")}.` }));
+
+    if (!recommendedRoles.length) {
+      recommendedRoles.push({
+        role: safeStr(resume.targetRole) || safeStr(resume.role) || "Entry-Level / Generalist Role",
+        reason: "Add more verified technical and domain skills to receive sharper role matches."
+      });
+    }
+
+    return { advice, projectImprovements, interviewQuestions: interviewQuestions.slice(0, 7), recommendedRoles };
+  }
+
+  async function runAIAction(action, payload, fallbackFn) {
+    return { source: "local-engine", result: fallbackFn() };
+  }
+
+  return {
+    generateSummary,
+    improveText,
+    suggestSkills,
+    checkGrammarAndStyle,
+    analyzeATS,
+    generateATSPlainText,
+    matchJobDescription,
+    runCareerAssistant,
+    runAIAction
+  };
+})();
+
+/* =========================================================
+   PART 2: Resume Templates (Modern, Minimal, Professional, Creative, ATS-Friendly)
+========================================================= */
+const TEMPLATES = [
+  { id: "modern", name: "Modern", desc: "Clean & structured" },
+  { id: "minimal", name: "Minimal", desc: "Whitespace & crisp" },
+  { id: "professional", name: "Professional", desc: "Executive serif" },
+  { id: "creative", name: "Creative", desc: "Colored sidebar" },
+  { id: "ats", name: "ATS-Friendly", desc: "Single-column ATS" }
+];
+
+const getInitials = (name) =>
+  (name || "").trim().split(/\s+/).slice(0, 2).map((s) => (s[0] ? s[0].toUpperCase() : "")).join("") || "U";
+
+const safeUrl = (url) => {
+  const t = (url || "").trim();
+  if (!t) return "";
+  return /^https?:\/\//i.test(t) ? t : "https://" + t;
+};
+
+const Avatar = ({ photo, name, size = 64, ring = false, light = false }) => {
+  const style = { width: size, height: size };
+  if (photo) {
+    return <img src={photo} alt={name || "Avatar"} style={style} className={`rounded-full object-cover shrink-0 ${ring ? "ring-4 ring-white/70" : ""}`} />;
+  }
+  return (
+    <div style={style} className={`rounded-full grid place-items-center font-bold shrink-0 ${light ? "bg-white/20 text-white" : "bg-brand-500 text-white"} ${ring ? "ring-4 ring-white/70" : ""}`}>
+      <span style={{ fontSize: size * 0.38 }}>{getInitials(name)}</span>
+    </div>
+  );
+};
+
+const BulletText = ({ text, className = "" }) => {
+  const raw = (text || "").trim();
+  if (!raw) return null;
+  const lines = raw.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length <= 1) return <p className={className}>{raw}</p>;
+  return (
+    <ul className={`list-disc pl-4 space-y-1 ${className}`}>
+      {lines.map((line, i) => <li key={i}>{line.replace(/^[•\-*]\s*/, "")}</li>)}
+    </ul>
+  );
+};
+
+const ContactLine = ({ d, separator = " · ", className = "" }) => {
+  const items = [d.email, d.phone, d.location, d.website, d.linkedin, d.github].filter(Boolean);
+  return <p className={className}>{items.join(separator)}</p>;
+};
+
+const ResumeModern = ({ d }) => {
+  const isFresher = d.careerLevel === "fresher";
+  const expSec = d.experience.length > 0 && (
+    <section className="mt-6" key="exp">
+      <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-3">Experience</h2>
+      <div className="space-y-3">
+        {d.experience.map((item, i) => (
+          <div key={i}>
+            <div className="flex justify-between gap-2 text-sm">
+              <span className="font-semibold text-slate-900">{item.role || "Role"} {item.company && <span className="text-slate-500 font-normal">· {item.company}</span>}</span>
+              <span className="text-slate-500 shrink-0">{item.duration}</span>
+            </div>
+            <BulletText text={item.description} className="text-xs text-slate-600 mt-1 leading-relaxed" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+  const projSec = d.projects.length > 0 && (
+    <section className="mt-6" key="proj">
+      <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-3">Projects</h2>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {d.projects.map((p, i) => (
+          <div key={i} className="rounded-lg border border-slate-200 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900">{p.title || "Project"}</h3>
+              <div className="flex items-center gap-2 text-[11px] text-brand-600 shrink-0">
+                {p.github && <a href={safeUrl(p.github)} target="_blank" rel="noopener noreferrer" className="hover:underline">GitHub</a>}
+                {p.demo && <a href={safeUrl(p.demo)} target="_blank" rel="noopener noreferrer" className="hover:underline">Live</a>}
+              </div>
+            </div>
+            <BulletText text={p.description} className="text-xs text-slate-600 mt-1" />
+            {p.tech && <p className="text-[11px] text-brand-600 mt-1.5 font-medium">{p.tech}</p>}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+  const eduSec = d.education.length > 0 && (
+    <section className="mt-6" key="edu">
+      <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-3">Education</h2>
+      <div className="space-y-2">
+        {d.education.map((ed, i) => (
+          <div key={i} className="flex justify-between gap-2 text-sm">
+            <span><span className="font-semibold text-slate-900">{ed.school}</span>{ed.degree ? ` · ${ed.degree}` : ""}{ed.details && <span className="text-slate-500"> — {ed.details}</span>}</span>
+            <span className="text-slate-500 shrink-0">{ed.duration}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+
+  return (
+    <div className="paper p-6 sm:p-10 md:p-12 font-sans">
+      <header className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 pb-6 border-b border-slate-200">
+        <Avatar photo={d.photo} name={d.name} size={76} />
+        <div className="flex-1 min-w-0">
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">{d.name || "Your Name"}</h1>
+          <p className="text-brand-600 font-medium">{d.role || d.targetRole || "Your Role"}</p>
+          <ContactLine d={d} className="text-xs text-slate-500 mt-1 break-words" />
+        </div>
+      </header>
+      {d.summary && (
+        <section className="mt-6">
+          <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-2">Summary</h2>
+          <p className="text-sm leading-relaxed text-slate-700">{d.summary}</p>
+        </section>
+      )}
+      {d.skills.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-2">Skills</h2>
+          <div className="flex flex-wrap gap-1.5">
+            {d.skills.map((s, i) => <span key={i} className="text-xs rounded-md bg-slate-100 text-slate-700 px-2.5 py-1">{s}</span>)}
+          </div>
+        </section>
+      )}
+      {isFresher ? [eduSec, projSec, expSec] : [expSec, projSec, eduSec]}
+      {d.certifications.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-2">Certifications</h2>
+          <div className="space-y-1.5 text-sm">
+            {d.certifications.map((c, i) => (
+              <div key={i} className="flex justify-between gap-2">
+                <span><span className="font-semibold text-slate-900">{c.name}</span>{c.issuer && <span className="text-slate-600"> — {c.issuer}</span>}</span>
+                <span className="text-slate-500 shrink-0">{c.year}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {d.achievements.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-2">Achievements</h2>
+          <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
+            {d.achievements.map((a, i) => <li key={i}><span className="font-semibold text-slate-900">{a.title}</span>{a.description ? ` — ${a.description}` : ""}</li>)}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+};
+
+const ResumeMinimal = ({ d }) => {
+  const isFresher = d.careerLevel === "fresher";
+  const expSec = d.experience.length > 0 && (
+    <section className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-4 pt-4 border-t border-slate-200" key="exp">
+      <h2 className="sm:col-span-3 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Experience</h2>
+      <div className="sm:col-span-9 space-y-3.5">
+        {d.experience.map((item, i) => (
+          <div key={i}>
+            <div className="flex justify-between gap-2 text-xs">
+              <p className="font-semibold text-slate-900">{item.role}{item.company ? `, ${item.company}` : ""}</p>
+              <span className="text-slate-400 shrink-0">{item.duration}</span>
+            </div>
+            <BulletText text={item.description} className="text-xs text-slate-600 mt-1 leading-relaxed" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+  const projSec = d.projects.length > 0 && (
+    <section className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-4 pt-4 border-t border-slate-200" key="proj">
+      <h2 className="sm:col-span-3 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Projects</h2>
+      <div className="sm:col-span-9 space-y-3">
+        {d.projects.map((p, i) => (
+          <div key={i}>
+            <div className="flex justify-between gap-2 text-xs">
+              <p className="font-semibold text-slate-900">{p.title}{p.tech ? <span className="font-normal text-slate-500"> · {p.tech}</span> : null}</p>
+              <div className="flex gap-2 text-[11px] text-slate-500 shrink-0">
+                {p.github && <a href={safeUrl(p.github)} target="_blank" rel="noopener noreferrer" className="underline">GitHub</a>}
+                {p.demo && <a href={safeUrl(p.demo)} target="_blank" rel="noopener noreferrer" className="underline">Demo</a>}
+              </div>
+            </div>
+            <BulletText text={p.description} className="text-xs text-slate-600 mt-0.5" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+  const eduSec = d.education.length > 0 && (
+    <section className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-4 pt-4 border-t border-slate-200" key="edu">
+      <h2 className="sm:col-span-3 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Education</h2>
+      <div className="sm:col-span-9 space-y-2 text-xs">
+        {d.education.map((ed, i) => (
+          <div key={i} className="flex justify-between gap-2">
+            <span><strong className="text-slate-900">{ed.school}</strong>{ed.degree ? ` · ${ed.degree}` : ""}{ed.details ? ` — ${ed.details}` : ""}</span>
+            <span className="text-slate-400 shrink-0">{ed.duration}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+
+  return (
+    <div className="paper p-6 sm:p-10 md:p-12 font-sans text-slate-800">
+      <header className="pb-5">
+        <h1 className="text-3xl font-light tracking-tight text-slate-900">{d.name || "Your Name"}</h1>
+        <p className="text-sm text-slate-500 mt-0.5">{d.role || d.targetRole || "Your Role"}</p>
+        <ContactLine d={d} separator="  ·  " className="text-[11px] text-slate-400 mt-2 break-words" />
+      </header>
+      <div className="space-y-4">
+        {d.summary && (
+          <section className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-4 pt-4 border-t border-slate-200">
+            <h2 className="sm:col-span-3 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Profile</h2>
+            <p className="sm:col-span-9 text-xs leading-relaxed text-slate-700">{d.summary}</p>
+          </section>
+        )}
+        {d.skills.length > 0 && (
+          <section className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-4 pt-4 border-t border-slate-200">
+            <h2 className="sm:col-span-3 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Skills</h2>
+            <p className="sm:col-span-9 text-xs text-slate-700 leading-relaxed">{d.skills.join("  ·  ")}</p>
+          </section>
+        )}
+        {isFresher ? [eduSec, projSec, expSec] : [expSec, projSec, eduSec]}
+        {d.certifications.length > 0 && (
+          <section className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-4 pt-4 border-t border-slate-200">
+            <h2 className="sm:col-span-3 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Certifications</h2>
+            <div className="sm:col-span-9 space-y-1 text-xs">
+              {d.certifications.map((c, i) => (
+                <div key={i} className="flex justify-between gap-2">
+                  <span><strong className="text-slate-900">{c.name}</strong>{c.issuer ? ` — ${c.issuer}` : ""}</span>
+                  <span className="text-slate-400 shrink-0">{c.year}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        {d.achievements.length > 0 && (
+          <section className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-4 pt-4 border-t border-slate-200">
+            <h2 className="sm:col-span-3 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Achievements</h2>
+            <ul className="sm:col-span-9 list-disc pl-4 space-y-1 text-xs text-slate-700">
+              {d.achievements.map((a, i) => <li key={i}><strong>{a.title}</strong>{a.description ? ` — ${a.description}` : ""}</li>)}
+            </ul>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const ResumeProfessional = ({ d }) => (
+  <div className="paper p-6 sm:p-10 md:p-12 font-serif">
+    <header className="text-center pb-5 border-b-2 border-slate-900">
+      <h1 className="text-4xl font-bold text-slate-900">{d.name || "Your Name"}</h1>
+      <p className="uppercase tracking-[0.3em] text-xs text-slate-700 mt-2">{d.role || d.targetRole}</p>
+      <ContactLine d={d} separator="  •  " className="text-xs text-slate-600 mt-2 font-sans break-words" />
+    </header>
+    <div className="font-sans mt-6 space-y-5 text-sm">
+      {d.summary && <p className="italic text-slate-700 leading-relaxed">{d.summary}</p>}
+      {d.experience.length > 0 && (
+        <section>
+          <h2 className="font-serif text-lg font-bold border-b border-slate-300 pb-1 mb-2">Professional Experience</h2>
+          {d.experience.map((e, i) => (
+            <div key={i} className="mb-3">
+              <div className="flex justify-between gap-2">
+                <span className="font-semibold">{e.role}{e.company ? `, ${e.company}` : ""}</span>
+                <span className="text-slate-600 shrink-0">{e.duration}</span>
+              </div>
+              <BulletText text={e.description} className="text-slate-700 text-[13px] mt-1" />
+            </div>
+          ))}
+        </section>
+      )}
+      {d.projects.length > 0 && (
+        <section>
+          <h2 className="font-serif text-lg font-bold border-b border-slate-300 pb-1 mb-2">Selected Projects</h2>
+          {d.projects.map((p, i) => (
+            <div key={i} className="mb-2.5">
+              <div className="flex justify-between gap-2">
+                <p className="font-semibold">{p.title}{p.tech && <span className="text-slate-600 font-normal"> — {p.tech}</span>}</p>
+                <div className="flex gap-2 text-xs text-brand-600 shrink-0">
+                  {p.github && <a href={safeUrl(p.github)} target="_blank" rel="noopener noreferrer" className="hover:underline">GitHub</a>}
+                  {p.demo && <a href={safeUrl(p.demo)} target="_blank" rel="noopener noreferrer" className="hover:underline">Live</a>}
+                </div>
+              </div>
+              <BulletText text={p.description} className="text-[13px] text-slate-700 mt-0.5" />
+            </div>
+          ))}
+        </section>
+      )}
+      {d.education.length > 0 && (
+        <section>
+          <h2 className="font-serif text-lg font-bold border-b border-slate-300 pb-1 mb-2">Education</h2>
+          {d.education.map((ed, i) => (
+            <div key={i} className="flex justify-between gap-2 mb-1">
+              <span><b>{ed.school}</b>{ed.degree ? `, ${ed.degree}` : ""} {ed.details && `— ${ed.details}`}</span>
+              <span className="text-slate-600 shrink-0">{ed.duration}</span>
+            </div>
+          ))}
+        </section>
+      )}
+      {d.skills.length > 0 && (
+        <section>
+          <h2 className="font-serif text-lg font-bold border-b border-slate-300 pb-1 mb-2">Skills</h2>
+          <p className="text-slate-700">{d.skills.join(" • ")}</p>
+        </section>
+      )}
+      {d.certifications.length > 0 && (
+        <section>
+          <h2 className="font-serif text-lg font-bold border-b border-slate-300 pb-1 mb-2">Certifications</h2>
+          {d.certifications.map((c, i) => (
+            <div key={i} className="flex justify-between gap-2 mb-1">
+              <span><b>{c.name}</b>{c.issuer ? ` — ${c.issuer}` : ""}</span>
+              <span className="text-slate-600 shrink-0">{c.year}</span>
+            </div>
+          ))}
+        </section>
+      )}
+      {d.achievements.length > 0 && (
+        <section>
+          <h2 className="font-serif text-lg font-bold border-b border-slate-300 pb-1 mb-2">Achievements</h2>
+          <ul className="list-disc pl-4 space-y-1 text-[13px] text-slate-700">
+            {d.achievements.map((a, i) => <li key={i}><b>{a.title}</b>{a.description ? `: ${a.description}` : ""}</li>)}
+          </ul>
+        </section>
+      )}
+    </div>
+  </div>
+);
+
+const ResumeCreative = ({ d }) => (
+  <div className="paper font-sans flex flex-col sm:flex-row" style={{ minHeight: "1123px" }}>
+    <aside className="w-full sm:w-1/3 bg-gradient-to-b from-brand-600 to-indigo-700 text-white p-6 sm:p-7">
+      <div className="flex flex-col items-center text-center">
+        <Avatar photo={d.photo} name={d.name} size={100} ring light={!d.photo} />
+        <h1 className="text-2xl font-bold mt-4 leading-tight">{d.name || "Your Name"}</h1>
+        <p className="text-brand-100 text-sm mt-1">{d.role || d.targetRole}</p>
+      </div>
+      <div className="mt-7 space-y-5 text-xs">
+        <div>
+          <h3 className="uppercase text-[10px] tracking-[0.25em] text-brand-200 mb-2">Contact</h3>
+          <ul className="space-y-1 text-brand-50 break-all">
+            {d.email && <li>{d.email}</li>}
+            {d.phone && <li>{d.phone}</li>}
+            {d.location && <li>{d.location}</li>}
+            {d.website && <li>{d.website}</li>}
+            {d.linkedin && <li>{d.linkedin}</li>}
+            {d.github && <li>{d.github}</li>}
+          </ul>
+        </div>
+        {d.skills.length > 0 && (
+          <div>
+            <h3 className="uppercase text-[10px] tracking-[0.25em] text-brand-200 mb-2">Skills</h3>
+            <div className="flex flex-wrap gap-1.5">
+              {d.skills.map((s, i) => <span key={i} className="text-[11px] bg-white/15 rounded-full px-2 py-0.5">{s}</span>)}
+            </div>
+          </div>
+        )}
+        {d.education.length > 0 && (
+          <div>
+            <h3 className="uppercase text-[10px] tracking-[0.25em] text-brand-200 mb-2">Education</h3>
+            {d.education.map((ed, i) => (
+              <div key={i} className="mb-2">
+                <p className="font-semibold text-sm">{ed.school}</p>
+                <p className="text-brand-100">{ed.degree}</p>
+                <p className="text-brand-200 text-[11px]">{ed.duration}</p>
+              </div>
+            ))}
+          </div>
+        )}
+        {d.certifications.length > 0 && (
+          <div>
+            <h3 className="uppercase text-[10px] tracking-[0.25em] text-brand-200 mb-2">Certifications</h3>
+            {d.certifications.map((c, i) => (
+              <div key={i} className="mb-1.5">
+                <p className="font-semibold">{c.name}</p>
+                <p className="text-brand-200 text-[11px]">{[c.issuer, c.year].filter(Boolean).join(" · ")}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </aside>
+    <main className="flex-1 p-6 sm:p-9 text-slate-800">
+      {d.summary && (
+        <section>
+          <h2 className="text-brand-600 font-bold uppercase tracking-[0.2em] text-xs mb-2">About</h2>
+          <p className="text-sm leading-relaxed">{d.summary}</p>
+        </section>
+      )}
+      {d.experience.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-brand-600 font-bold uppercase tracking-[0.2em] text-xs mb-3">Experience</h2>
+          <div className="border-l-2 border-brand-200 pl-4 space-y-4">
+            {d.experience.map((e, i) => (
+              <div key={i} className="relative">
+                <span className="absolute -left-[22px] top-1.5 w-3 h-3 rounded-full bg-brand-500 ring-4 ring-brand-100"></span>
+                <div className="flex justify-between gap-2 text-sm">
+                  <p className="font-semibold">{e.role} · <span className="font-normal text-slate-600">{e.company}</span></p>
+                  <p className="text-slate-500 text-xs shrink-0">{e.duration}</p>
+                </div>
+                <BulletText text={e.description} className="text-xs text-slate-600 mt-1" />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {d.projects.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-brand-600 font-bold uppercase tracking-[0.2em] text-xs mb-3">Projects</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {d.projects.map((p, i) => (
+              <div key={i} className="rounded-xl border border-slate-200 p-3">
+                <p className="font-semibold text-sm">{p.title}</p>
+                <BulletText text={p.description} className="text-xs text-slate-600 mt-1" />
+                {p.tech && <p className="text-[11px] text-brand-600 mt-1">{p.tech}</p>}
+                {(p.github || p.demo) && (
+                  <div className="flex gap-3 mt-2 text-[11px] text-brand-600">
+                    {p.github && <a href={safeUrl(p.github)} target="_blank" rel="noopener noreferrer" className="hover:underline">GitHub</a>}
+                    {p.demo && <a href={safeUrl(p.demo)} target="_blank" rel="noopener noreferrer" className="hover:underline">Live Demo</a>}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {d.achievements.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-brand-600 font-bold uppercase tracking-[0.2em] text-xs mb-2">Achievements</h2>
+          <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
+            {d.achievements.map((a, i) => <li key={i}><span className="font-semibold">{a.title}</span>{a.description ? ` — ${a.description}` : ""}</li>)}
+          </ul>
+        </section>
+      )}
+    </main>
+  </div>
+);
+
+const ResumeATS = ({ d }) => {
+  const isFresher = d.careerLevel === "fresher";
+  const Heading = ({ children }) => (
+    <h2 className="text-xs font-bold uppercase tracking-wider text-black border-b border-black pb-0.5 mb-2">{children}</h2>
+  );
+  const expSec = d.experience.length > 0 && (
+    <section key="exp">
+      <Heading>Experience</Heading>
+      <div className="space-y-3">
+        {d.experience.map((item, i) => (
+          <div key={i}>
+            <div className="flex justify-between text-xs font-bold text-black">
+              <span>{item.role || "Role"}{item.company ? ` — ${item.company}` : ""}</span>
+              <span className="font-normal">{item.duration}</span>
+            </div>
+            <BulletText text={item.description} className="text-xs text-neutral-800 mt-1 leading-snug" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+  const projSec = d.projects.length > 0 && (
+    <section key="proj">
+      <Heading>Projects</Heading>
+      <div className="space-y-2.5">
+        {d.projects.map((p, i) => (
+          <div key={i}>
+            <div className="flex justify-between gap-2 text-xs">
+              <span className="font-bold text-black">{p.title || "Project"}{p.tech && <span className="font-normal text-neutral-700"> ({p.tech})</span>}</span>
+              <span className="text-neutral-700 shrink-0">{[p.github, p.demo].filter(Boolean).join(" | ")}</span>
+            </div>
+            <BulletText text={p.description} className="text-xs text-neutral-800 mt-0.5 leading-snug" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+  const eduSec = d.education.length > 0 && (
+    <section key="edu">
+      <Heading>Education</Heading>
+      <div className="space-y-1.5 text-xs">
+        {d.education.map((ed, i) => (
+          <div key={i} className="flex justify-between gap-2">
+            <span><strong>{ed.school}</strong>{ed.degree ? `, ${ed.degree}` : ""}{ed.details ? ` — ${ed.details}` : ""}</span>
+            <span className="shrink-0">{ed.duration}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+
+  return (
+    <div className="paper p-6 sm:p-10 md:p-12 font-sans text-black">
+      <header className="pb-3 border-b-2 border-black">
+        <h1 className="text-2xl font-bold uppercase tracking-wide text-black">{d.name || "Your Name"}</h1>
+        {(d.role || d.targetRole) && <p className="text-sm font-medium text-neutral-800 mt-0.5">{d.role || d.targetRole}</p>}
+        <ContactLine d={d} separator=" | " className="text-xs text-neutral-700 mt-1 break-words" />
+      </header>
+      <div className="mt-4 space-y-4">
+        {d.summary && (
+          <section>
+            <Heading>Professional Summary</Heading>
+            <p className="text-xs leading-relaxed text-neutral-900">{d.summary}</p>
+          </section>
+        )}
+        {d.skills.length > 0 && (
+          <section>
+            <Heading>Skills</Heading>
+            <p className="text-xs text-neutral-900 leading-relaxed">{d.skills.join(", ")}</p>
+          </section>
+        )}
+        {isFresher ? [eduSec, projSec, expSec] : [expSec, projSec, eduSec]}
+        {d.certifications.length > 0 && (
+          <section>
+            <Heading>Certifications</Heading>
+            <ul className="list-disc pl-4 space-y-0.5 text-xs text-neutral-900">
+              {d.certifications.map((c, i) => <li key={i}><strong>{c.name}</strong>{c.issuer ? ` — ${c.issuer}` : ""}{c.year ? ` (${c.year})` : ""}</li>)}
+            </ul>
+          </section>
+        )}
+        {d.achievements.length > 0 && (
+          <section>
+            <Heading>Achievements</Heading>
+            <ul className="list-disc pl-4 space-y-0.5 text-xs text-neutral-900">
+              {d.achievements.map((a, i) => <li key={i}><strong>{a.title}</strong>{a.description ? ` — ${a.description}` : ""}</li>)}
+            </ul>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const ResumePreview = ({ data, template }) => {
+  if (template === "minimal") return <ResumeMinimal d={data} />;
+  if (template === "professional") return <ResumeProfessional d={data} />;
+  if (template === "creative") return <ResumeCreative d={data} />;
+  if (template === "ats") return <ResumeATS d={data} />;
+  return <ResumeModern d={data} />;
+};
+
+/* =========================================================
+   PART 3: UI Icons, Presets, Storage & Atoms
 ========================================================= */
 const Icon = ({ path, className = "w-5 h-5" }) => (
   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
@@ -115,6 +1243,7 @@ const Icon = ({ path, className = "w-5 h-5" }) => (
     <path strokeLinecap="round" strokeLinejoin="round" d={path} />
   </svg>
 );
+
 const I = {
   download: "M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2",
   print: "M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v7H6z",
@@ -129,720 +1258,1318 @@ const I = {
   cap: "M12 14l9-5-9-5-9 5 9 5zm0 0v6m-7-3l7 4 7-4",
   code: "M16 18l6-6-6-6M8 6l-6 6 6 6",
   sparkle: "M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6l2.1-2.1",
-  github: "M9 19c-4 1.5-4-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 00-1.3-3.2 4.3 4.3 0 00-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.3 4.3 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21",
-  link: "M13.5 6H18a3 3 0 010 6h-1.5M10.5 18H6a3 3 0 010-6h1.5M8 12h8",
+  award: "M12 15a5 5 0 100-10 5 5 0 000 10zm0 0l-3 6 3-1.5L15 21l-3-6z",
+  shield: "M12 3l8 4v5c0 5-3.5 8.5-8 9.5C7.5 20.5 4 17 4 12V7l8-4z",
+  target: "M12 21a9 9 0 100-18 9 9 0 000 18zm0-5a4 4 0 100-8 4 4 0 000 8zm0-3a1 1 0 100-2 1 1 0 000 2z",
+  folder: "M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z",
+  duplicate: "M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z",
+  check: "M5 13l4 4L19 7",
+  eye: "M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12zm9.5 3a3 3 0 100-6 3 3 0 000 6z",
+  upload: "M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 15V3m0 0l-4 4m4-4l4 4"
 };
 
-/* =========================================================
-   Constants & helpers
-========================================================= */
-const STORAGE_KEY = "resumeforge.data.v1";
-const THEME_KEY   = "resumeforge.theme";
-const TEMPLATE_KEY = "resumeforge.template";
+const LEGACY_DATA_KEY = "resumeforge.data.v1";
+const RESUMES_KEY = "resumeforge.resumes.v2";
+const ACTIVE_ID_KEY = "resumeforge.activeId.v2";
+const THEME_KEY = "resumeforge.theme";
+const LEGACY_TEMPLATE_KEY = "resumeforge.template";
 
-const TEMPLATES = [
-  { id: "modern",       name: "Modern",       desc: "Clean & minimal" },
-  { id: "professional", name: "Professional", desc: "Corporate style" },
-  { id: "creative",     name: "Creative",     desc: "Colorful sidebar" },
+const CAREER_LEVELS = [
+  { id: "fresher", label: "Fresher / Graduate", hint: "Education & projects first" },
+  { id: "experienced", label: "Experienced", hint: "Work impact first" },
+  { id: "career_switcher", label: "Career Switcher", hint: "Transferable skills focus" }
 ];
 
-const emptyData = {
-  name: "Alex Johnson",
-  role: "Senior Frontend Engineer",
-  email: "alex.johnson@email.com",
-  phone: "+1 (555) 123-4567",
-  location: "San Francisco, CA",
-  website: "alexjohnson.dev",
-  summary:
-    "Product-minded engineer with 6+ years of experience building delightful, performant web apps. Passionate about design systems, accessibility, and shipping fast.",
-  photo: "", // dataURL
-  skills: ["React", "TypeScript", "Node.js", "Tailwind CSS", "GraphQL"],
-  education: [
-    { school: "Stanford University", degree: "B.S. Computer Science", duration: "2015 — 2019", details: "GPA 3.8 · Dean's List" },
-  ],
-  experience: [
-    {
-      role: "Senior Frontend Engineer", company: "Acme Inc.", duration: "2022 — Present",
-      description: "Led the rebuild of the design system used by 40+ engineers. Reduced bundle size by 38% and improved Lighthouse perf score to 98."
-    },
-    {
-      role: "Frontend Engineer", company: "Globex", duration: "2019 — 2022",
-      description: "Built customer-facing dashboards with React, TypeScript and D3. Mentored 4 junior engineers."
-    }
-  ],
-  projects: [
-    {
-      title: "Pulse Analytics",
-      description: "Realtime analytics dashboard with collaborative filters and customizable widgets.",
-      tech: "React, Tailwind, WebSockets",
-      github: "https://github.com/alex/pulse",
-      demo: "https://pulse.demo.dev"
-    },
-    {
-      title: "Inkwell CMS",
-      description: "Headless CMS with a block-based editor and full-text search.",
-      tech: "Next.js, Postgres, Prisma",
-      github: "https://github.com/alex/inkwell",
-      demo: "https://inkwell.demo.dev"
-    }
-  ]
-};
+function createPresetData(preset = "experienced") {
+  if (preset === "fresher") {
+    return {
+      careerLevel: "fresher",
+      name: "Priya Sharma",
+      role: "Computer Science Graduate",
+      targetRole: "Junior Full-Stack Developer",
+      email: "priya.sharma@email.com",
+      phone: "+1 (555) 234-5678",
+      location: "Austin, TX",
+      website: "priyasharma.dev",
+      linkedin: "linkedin.com/in/priyasharma",
+      github: "github.com/priyasharma",
+      summary: "Computer Science graduate with hands-on experience building full-stack web applications using React, Node.js, and PostgreSQL. Passionate about writing clean, tested code and solving real user problems.",
+      photo: "",
+      skills: ["JavaScript", "TypeScript", "React", "Node.js", "PostgreSQL", "Tailwind CSS", "Git", "REST API"],
+      education: [{ school: "University of Texas", degree: "B.S. in Computer Science", duration: "2022 - 2026", details: "GPA 3.85 | Data Structures, Web Systems, DBMS" }],
+      experience: [{ role: "Software Engineering Intern", company: "BrightPath Labs", duration: "May 2025 - Aug 2025", description: "Developed reusable React dashboard components for internal analytics tools.\nBuilt REST API endpoints in Node.js with input validation and unit tests." }],
+      projects: [
+        { title: "CampusConnect Portal", description: "Built a full-stack event and club management platform supporting student sign-ups and role-based moderation.", tech: "React, Node.js, PostgreSQL, Tailwind CSS", github: "https://github.com/priyasharma/campusconnect", demo: "https://campusconnect.demo.dev" },
+        { title: "Smart Study Planner", description: "Created a responsive scheduling web app with Pomodoro focus timers and local persistence.", tech: "TypeScript, React, LocalStorage", github: "https://github.com/priyasharma/study-planner", demo: "" }
+      ],
+      certifications: [{ name: "AWS Certified Cloud Practitioner", issuer: "Amazon Web Services", year: "2025" }],
+      achievements: [{ title: "Hackathon Finalist", description: "Placed top 5 out of 40 teams at University Spring Hack 2025." }]
+    };
+  }
+  if (preset === "career_switcher") {
+    return {
+      careerLevel: "career_switcher",
+      name: "Jordan Lee",
+      role: "Operations Analyst -> Data Analyst",
+      targetRole: "Data Analyst",
+      email: "jordan.lee@email.com",
+      phone: "+1 (555) 987-6543",
+      location: "Chicago, IL",
+      website: "",
+      linkedin: "linkedin.com/in/jordanlee",
+      github: "github.com/jordanlee-data",
+      summary: "Analytical Operations professional transitioning into Data Analytics, combining 4 years of stakeholder reporting and process optimization with hands-on SQL, Python, and Power BI dashboarding.",
+      photo: "",
+      skills: ["SQL", "Python", "Pandas", "Power BI", "Excel", "Data Analysis", "PostgreSQL", "Stakeholder Management"],
+      education: [{ school: "Illinois State University", degree: "B.A. in Economics", duration: "2017 - 2021", details: "Quantitative Methods & Econometrics" }],
+      experience: [{ role: "Senior Operations Coordinator", company: "Midwest Logistics Co.", duration: "2021 - Present", description: "Consolidated weekly fulfillment spreadsheets into automated KPI reports for regional managers.\nCollaborated with warehouse leads to identify recurring shipment bottlenecks." }],
+      projects: [{ title: "Supply Chain Delay Dashboard", description: "Analyzed 50,000+ simulated shipment records in SQL and Power BI to surface carrier bottlenecks and on-time trends.", tech: "SQL, Power BI, Python (Pandas)", github: "https://github.com/jordanlee-data/supply-chain-bi", demo: "" }],
+      certifications: [{ name: "Google Data Analytics Certificate", issuer: "Coursera", year: "2025" }],
+      achievements: []
+    };
+  }
+  if (preset === "blank") {
+    return {
+      careerLevel: "experienced",
+      name: "", role: "", targetRole: "", email: "", phone: "", location: "", website: "", linkedin: "", github: "",
+      summary: "", photo: "", skills: [], education: [], experience: [], projects: [], certifications: [], achievements: []
+    };
+  }
+  return {
+    careerLevel: "experienced",
+    name: "Alex Johnson",
+    role: "Senior Frontend Engineer",
+    targetRole: "Senior Frontend Engineer",
+    email: "alex.johnson@email.com",
+    phone: "+1 (555) 123-4567",
+    location: "San Francisco, CA",
+    website: "alexjohnson.dev",
+    linkedin: "linkedin.com/in/alexjohnson",
+    github: "github.com/alex",
+    summary: "Product-minded engineer with 6+ years of experience building delightful, performant web apps. Passionate about design systems, accessibility, and shipping fast.",
+    photo: "",
+    skills: ["React", "TypeScript", "Node.js", "Tailwind CSS", "GraphQL", "Accessibility", "Performance Optimization"],
+    education: [{ school: "Stanford University", degree: "B.S. Computer Science", duration: "2015 — 2019", details: "GPA 3.8 · Dean's List" }],
+    experience: [
+      { role: "Senior Frontend Engineer", company: "Acme Inc.", duration: "2022 — Present", description: "Led the rebuild of the design system used by 40+ engineers.\nReduced bundle size by 38% and improved Lighthouse performance score to 98." },
+      { role: "Frontend Engineer", company: "Globex", duration: "2019 — 2022", description: "Built customer-facing dashboards with React, TypeScript and D3.\nMentored 4 junior engineers through code reviews and pairing." }
+    ],
+    projects: [
+      { title: "Pulse Analytics", description: "Realtime analytics dashboard with collaborative filters and customizable widgets.", tech: "React, Tailwind CSS, WebSockets", github: "https://github.com/alex/pulse", demo: "https://pulse.demo.dev" },
+      { title: "Inkwell CMS", description: "Headless CMS with a block-based editor and full-text search.", tech: "Next.js, PostgreSQL, Prisma", github: "https://github.com/alex/inkwell", demo: "https://inkwell.demo.dev" }
+    ],
+    certifications: [{ name: "Web Accessibility Specialist (WAS)", issuer: "IAAP", year: "2023" }],
+    achievements: [{ title: "Engineering Excellence Award", description: "Recognized for cutting frontend CI build times by 45% across 6 repositories." }]
+  };
+}
 
-const getInitials = (name) =>
-  (name || "").trim().split(/\s+/).slice(0,2).map(s=>s[0]?.toUpperCase() || "").join("") || "U";
+function normalizeResumeData(raw) {
+  const base = createPresetData("blank");
+  const d = raw && typeof raw === "object" ? raw : {};
+  return {
+    ...base,
+    ...d,
+    skills: Array.isArray(d.skills) ? d.skills : [],
+    education: Array.isArray(d.education) ? d.education : [],
+    experience: Array.isArray(d.experience) ? d.experience : [],
+    projects: Array.isArray(d.projects) ? d.projects : [],
+    certifications: Array.isArray(d.certifications) ? d.certifications : [],
+    achievements: Array.isArray(d.achievements) ? d.achievements : []
+  };
+}
 
-/* =========================================================
-   Reusable UI atoms
-========================================================= */
+const makeId = () => "res_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+
+function encodeSharePayload(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = "";
+  bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  return btoa(bin);
+}
+
+function decodeSharePayload(b64) {
+  const bin = atob(b64);
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+async function copyToClipboard(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(text); return true; } catch {}
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch {}
+  document.body.removeChild(ta);
+  return ok;
+}
+
+function loadInitialResumes() {
+  try {
+    const stored = localStorage.getItem(RESUMES_KEY);
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map((r) => ({ ...r, template: r.template || "modern", data: normalizeResumeData(r.data) }));
+      }
+    }
+  } catch {}
+  let initialData = createPresetData("experienced");
+  let initialTemplate = "modern";
+  try {
+    const legacyRaw = localStorage.getItem(LEGACY_DATA_KEY);
+    if (legacyRaw) initialData = normalizeResumeData(JSON.parse(legacyRaw));
+    const legacyTpl = localStorage.getItem(LEGACY_TEMPLATE_KEY);
+    if (legacyTpl) initialTemplate = legacyTpl;
+  } catch {}
+  return [{
+    id: makeId(),
+    title: initialData.name ? `${initialData.name} — Primary` : "My Primary Resume",
+    template: initialTemplate,
+    updatedAt: new Date().toISOString(),
+    data: initialData
+  }];
+}
+
 const Field = ({ label, children }) => (
   <label className="block">
-    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</span>
-    <div className="mt-1.5">{children}</div>
+    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</span>
+    <div className="mt-1">{children}</div>
   </label>
 );
 
 const inputCx =
-  "w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 px-3 py-2.5 text-sm " +
+  "w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 px-3 py-2 text-sm " +
   "focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition";
+const Input = (props) => <input {...props} className={inputCx + " " + (props.className || "")} />;
+const Textarea = (props) => <textarea {...props} className={inputCx + " min-h-[88px] resize-y " + (props.className || "")} />;
 
-const Input = (props) => <input {...props} className={inputCx + " " + (props.className||"")} />;
-const Textarea = (props) => <textarea {...props} className={inputCx + " min-h-[90px] resize-y " + (props.className||"")} />;
-
-const Card = ({ children, className="" }) => (
-  <div className={"rounded-2xl bg-white/80 dark:bg-slate-900/60 backdrop-blur border border-slate-200/60 dark:border-slate-700/60 shadow-sm " + className}>
+const Card = ({ children, className = "" }) => (
+  <div className={"rounded-2xl bg-white/85 dark:bg-slate-900/70 backdrop-blur border border-slate-200/70 dark:border-slate-800 shadow-sm " + className}>
     {children}
   </div>
 );
 
-const SectionTitle = ({ icon, title, action }) => (
-  <div className="flex items-center justify-between mb-4">
+const SectionTitle = ({ icon, title, subtitle, action }) => (
+  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
     <div className="flex items-center gap-2.5">
-      <div className="w-9 h-9 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-300 grid place-items-center">
+      <div className="w-9 h-9 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-300 grid place-items-center shrink-0">
         <Icon path={icon} className="w-5 h-5" />
       </div>
-      <h3 className="font-semibold text-slate-800 dark:text-slate-100">{title}</h3>
+      <div>
+        <h3 className="font-semibold text-slate-800 dark:text-slate-100 leading-tight">{title}</h3>
+        {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
+      </div>
     </div>
     {action}
   </div>
 );
 
-const Btn = ({ children, variant="primary", className="", ...rest }) => {
-  const base = "inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition active:scale-[.98]";
+const Btn = ({ children, variant = "primary", size = "md", className = "", disabled, ...rest }) => {
+  const sizes = { sm: "px-2.5 py-1.5 text-xs rounded-lg", md: "px-3.5 py-2 text-sm rounded-lg" };
+  const base = "inline-flex items-center justify-center gap-1.5 font-medium transition active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none";
   const styles = {
     primary: "bg-brand-500 hover:bg-brand-600 text-white shadow-glass",
     ghost: "bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200",
     outline: "border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800",
-    danger: "bg-rose-500/10 text-rose-600 hover:bg-rose-500/20",
+    danger: "bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20",
+    ai: "bg-gradient-to-r from-brand-500 to-violet-600 hover:from-brand-600 hover:to-violet-700 text-white shadow-sm"
   };
-  return <button className={`${base} ${styles[variant]} ${className}`} {...rest}>{children}</button>;
+  return <button type="button" disabled={disabled} className={`${base} ${sizes[size]} ${styles[variant]} ${className}`} {...rest}>{children}</button>;
 };
 
-/* =========================================================
-   Avatar
-========================================================= */
-const Avatar = ({ photo, name, size = 64, ring = false, light = false }) => {
-  const style = { width: size, height: size };
-  if (photo) {
-    return <img src={photo} alt={name} style={style}
-      className={`rounded-full object-cover ${ring ? "ring-4 ring-white/70" : ""}`} />;
-  }
-  return (
-    <div style={style}
-      className={`rounded-full grid place-items-center font-bold ${light ? "bg-white/20 text-white" : "bg-brand-500 text-white"} ${ring ? "ring-4 ring-white/70" : ""}`}>
-      <span style={{ fontSize: size * 0.38 }}>{getInitials(name)}</span>
-    </div>
-  );
-};
+const EmptyState = ({ text, action }) => (
+  <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-center text-sm text-slate-500 dark:text-slate-400">
+    <p>{text}</p>
+    {action && <div className="mt-3 flex justify-center">{action}</div>}
+  </div>
+);
 
-/* =========================================================
-   Skills tag input
-========================================================= */
 const SkillsInput = ({ value, onChange }) => {
   const [draft, setDraft] = useState("");
   const add = () => {
-    const v = draft.trim();
-    if (!v) return;
-    if (value.includes(v)) { setDraft(""); return; }
-    onChange([...value, v]);
+    const items = draft.split(",").map((s) => s.trim()).filter(Boolean);
+    if (!items.length) return;
+    const next = [...value];
+    for (const v of items) {
+      if (!next.some((ex) => ex.toLowerCase() === v.toLowerCase())) next.push(v);
+    }
+    onChange(next);
     setDraft("");
   };
   return (
     <div>
-      <div className="flex flex-wrap gap-2 mb-2">
+      <div className="flex flex-wrap gap-2 mb-2.5">
+        {value.length === 0 && <p className="text-xs text-slate-400">No skills added yet. Add verified technical or soft skills below.</p>}
         {value.map((s, i) => (
-          <span key={s+i} className="group inline-flex items-center gap-1.5 rounded-full bg-brand-500/10 text-brand-700 dark:text-brand-200 px-3 py-1 text-xs font-medium animate-fade-in">
+          <span key={s + i} className="group inline-flex items-center gap-1.5 rounded-full bg-brand-500/10 text-brand-700 dark:text-brand-200 px-3 py-1 text-xs font-medium">
             {s}
-            <button onClick={() => onChange(value.filter((_,idx)=>idx!==i))}
+            <button type="button" aria-label={`Remove ${s}`} onClick={() => onChange(value.filter((_, idx) => idx !== i))}
               className="opacity-60 group-hover:opacity-100 hover:text-rose-500">×</button>
           </span>
         ))}
       </div>
       <div className="flex gap-2">
-        <Input
-          value={draft}
-          onChange={e=>setDraft(e.target.value)}
-          onKeyDown={e=>{ if (e.key==="Enter"){ e.preventDefault(); add(); } }}
-          placeholder="Type a skill and press Enter"
-        />
-        <Btn variant="ghost" onClick={add}><Icon path={I.plus} className="w-4 h-4"/>Add</Btn>
+        <Input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} placeholder="Type a skill (or comma-separated) and press Enter" />
+        <Btn variant="ghost" onClick={add}><Icon path={I.plus} className="w-4 h-4" />Add</Btn>
       </div>
     </div>
   );
 };
 
 /* =========================================================
-   Resume templates (preview)
-========================================================= */
-const ResumeModern = ({ d }) => (
-  <div className="paper p-12 font-sans">
-    <header className="flex items-center gap-5 pb-6 border-b border-slate-200">
-      <Avatar photo={d.photo} name={d.name} size={80}/>
-      <div className="flex-1">
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900">{d.name || "Your Name"}</h1>
-        <p className="text-brand-600 font-medium">{d.role || "Your Role"}</p>
-        <p className="text-xs text-slate-500 mt-1">
-          {[d.email, d.phone, d.location, d.website].filter(Boolean).join(" · ")}
-        </p>
-      </div>
-    </header>
-
-    {d.summary && (
-      <section className="mt-6">
-        <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-2">Summary</h2>
-        <p className="text-sm leading-relaxed text-slate-700">{d.summary}</p>
-      </section>
-    )}
-
-    {d.skills.length > 0 && (
-      <section className="mt-6">
-        <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-2">Skills</h2>
-        <div className="flex flex-wrap gap-1.5">
-          {d.skills.map((s,i)=>(
-            <span key={i} className="text-xs rounded-md bg-slate-100 text-slate-700 px-2 py-1">{s}</span>
-          ))}
-        </div>
-      </section>
-    )}
-
-    {d.projects.length > 0 && (
-      <section className="mt-6">
-        <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-3">Projects</h2>
-        <div className="grid grid-cols-2 gap-3">
-          {d.projects.map((p,i)=>(
-            <div key={i} className="rounded-lg border border-slate-200 p-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-900">{p.title || "Project"}</h3>
-                <div className="flex items-center gap-2 text-slate-400">
-                  {p.github && <span className="text-[10px]">GH</span>}
-                  {p.demo && <span className="text-[10px]">Live</span>}
-                </div>
-              </div>
-              <p className="text-xs text-slate-600 mt-1">{p.description}</p>
-              {p.tech && <p className="text-[11px] text-brand-600 mt-1">{p.tech}</p>}
-            </div>
-          ))}
-        </div>
-      </section>
-    )}
-
-    {d.experience.length > 0 && (
-      <section className="mt-6">
-        <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-3">Experience</h2>
-        <div className="space-y-3">
-          {d.experience.map((e,i)=>(
-            <div key={i}>
-              <div className="flex justify-between text-sm">
-                <span className="font-semibold text-slate-900">{e.role} <span className="text-slate-500 font-normal">· {e.company}</span></span>
-                <span className="text-slate-500">{e.duration}</span>
-              </div>
-              <p className="text-xs text-slate-600 mt-1">{e.description}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-    )}
-
-    {d.education.length > 0 && (
-      <section className="mt-6">
-        <h2 className="text-xs font-bold tracking-[0.2em] text-slate-500 uppercase mb-3">Education</h2>
-        <div className="space-y-2">
-          {d.education.map((e,i)=>(
-            <div key={i} className="flex justify-between text-sm">
-              <span><span className="font-semibold text-slate-900">{e.school}</span> · {e.degree} {e.details && <span className="text-slate-500">— {e.details}</span>}</span>
-              <span className="text-slate-500">{e.duration}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-    )}
-  </div>
-);
-
-const ResumeProfessional = ({ d }) => (
-  <div className="paper p-12 font-serif">
-    <header className="text-center pb-5 border-b-2 border-slate-900">
-      <h1 className="text-4xl font-bold text-slate-900">{d.name || "Your Name"}</h1>
-      <p className="uppercase tracking-[0.3em] text-xs text-slate-700 mt-2">{d.role}</p>
-      <p className="text-xs text-slate-600 mt-2 font-sans">
-        {[d.email, d.phone, d.location, d.website].filter(Boolean).join("  •  ")}
-      </p>
-    </header>
-
-    <div className="font-sans mt-6 space-y-6 text-sm">
-      {d.summary && <p className="italic text-slate-700">{d.summary}</p>}
-
-      {d.experience.length > 0 && (
-        <section>
-          <h2 className="font-serif text-lg font-bold border-b border-slate-300 pb-1 mb-2">Professional Experience</h2>
-          {d.experience.map((e,i)=>(
-            <div key={i} className="mb-3">
-              <div className="flex justify-between">
-                <span className="font-semibold">{e.role}, {e.company}</span>
-                <span className="text-slate-600">{e.duration}</span>
-              </div>
-              <p className="text-slate-700 text-[13px] mt-1">{e.description}</p>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {d.projects.length > 0 && (
-        <section>
-          <h2 className="font-serif text-lg font-bold border-b border-slate-300 pb-1 mb-2">Selected Projects</h2>
-          {d.projects.map((p,i)=>(
-            <div key={i} className="mb-2">
-              <p className="font-semibold">{p.title} <span className="text-slate-600 font-normal">— {p.tech}</span></p>
-              <p className="text-[13px] text-slate-700">{p.description}</p>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {d.education.length > 0 && (
-        <section>
-          <h2 className="font-serif text-lg font-bold border-b border-slate-300 pb-1 mb-2">Education</h2>
-          {d.education.map((e,i)=>(
-            <div key={i} className="flex justify-between">
-              <span><b>{e.school}</b>, {e.degree} {e.details && `— ${e.details}`}</span>
-              <span className="text-slate-600">{e.duration}</span>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {d.skills.length > 0 && (
-        <section>
-          <h2 className="font-serif text-lg font-bold border-b border-slate-300 pb-1 mb-2">Skills</h2>
-          <p className="text-slate-700">{d.skills.join(" • ")}</p>
-        </section>
-      )}
-    </div>
-  </div>
-);
-
-const ResumeCreative = ({ d }) => (
-  <div className="paper font-sans flex" style={{minHeight:'1123px'}}>
-    {/* Sidebar */}
-    <aside className="w-1/3 bg-gradient-to-b from-brand-600 to-indigo-700 text-white p-8">
-      <div className="flex flex-col items-center text-center">
-        <Avatar photo={d.photo} name={d.name} size={110} ring light={!d.photo}/>
-        <h1 className="text-2xl font-bold mt-4 leading-tight">{d.name || "Your Name"}</h1>
-        <p className="text-brand-100 text-sm mt-1">{d.role}</p>
-      </div>
-
-      <div className="mt-8 space-y-5 text-sm">
-        <div>
-          <h3 className="uppercase text-[10px] tracking-[0.25em] text-brand-200 mb-2">Contact</h3>
-          <ul className="space-y-1 text-brand-50">
-            {d.email && <li>{d.email}</li>}
-            {d.phone && <li>{d.phone}</li>}
-            {d.location && <li>{d.location}</li>}
-            {d.website && <li>{d.website}</li>}
-          </ul>
-        </div>
-
-        {d.skills.length > 0 && (
-          <div>
-            <h3 className="uppercase text-[10px] tracking-[0.25em] text-brand-200 mb-2">Skills</h3>
-            <div className="flex flex-wrap gap-1.5">
-              {d.skills.map((s,i)=>(
-                <span key={i} className="text-[11px] bg-white/15 rounded-full px-2 py-1">{s}</span>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {d.education.length > 0 && (
-          <div>
-            <h3 className="uppercase text-[10px] tracking-[0.25em] text-brand-200 mb-2">Education</h3>
-            {d.education.map((e,i)=>(
-              <div key={i} className="mb-2">
-                <p className="font-semibold">{e.school}</p>
-                <p className="text-brand-100 text-xs">{e.degree}</p>
-                <p className="text-brand-200 text-[11px]">{e.duration}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </aside>
-
-    {/* Main */}
-    <main className="flex-1 p-10 text-slate-800">
-      {d.summary && (
-        <section>
-          <h2 className="text-brand-600 font-bold uppercase tracking-[0.2em] text-xs mb-2">About</h2>
-          <p className="text-sm leading-relaxed">{d.summary}</p>
-        </section>
-      )}
-
-      {d.experience.length > 0 && (
-        <section className="mt-6">
-          <h2 className="text-brand-600 font-bold uppercase tracking-[0.2em] text-xs mb-3">Experience</h2>
-          <div className="border-l-2 border-brand-200 pl-4 space-y-4">
-            {d.experience.map((e,i)=>(
-              <div key={i} className="relative">
-                <span className="absolute -left-[22px] top-1.5 w-3 h-3 rounded-full bg-brand-500 ring-4 ring-brand-100"></span>
-                <div className="flex justify-between text-sm">
-                  <p className="font-semibold">{e.role} · <span className="font-normal text-slate-600">{e.company}</span></p>
-                  <p className="text-slate-500 text-xs">{e.duration}</p>
-                </div>
-                <p className="text-xs text-slate-600 mt-1">{e.description}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {d.projects.length > 0 && (
-        <section className="mt-6">
-          <h2 className="text-brand-600 font-bold uppercase tracking-[0.2em] text-xs mb-3">Projects</h2>
-          <div className="grid grid-cols-2 gap-3">
-            {d.projects.map((p,i)=>(
-              <div key={i} className="rounded-xl border border-slate-200 p-3 hover:shadow-md transition">
-                <p className="font-semibold text-sm">{p.title}</p>
-                <p className="text-xs text-slate-600 mt-1">{p.description}</p>
-                <p className="text-[11px] text-brand-600 mt-1">{p.tech}</p>
-                <div className="flex gap-2 mt-2 text-[10px] text-slate-500">
-                  {p.github && <span>● GitHub</span>}
-                  {p.demo && <span>● Live</span>}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-    </main>
-  </div>
-);
-
-const ResumePreview = ({ data, template }) => {
-  if (template === "professional") return <ResumeProfessional d={data} />;
-  if (template === "creative") return <ResumeCreative d={data} />;
-  return <ResumeModern d={data} />;
-};
-
-/* =========================================================
-   Main App
+   PART 4: Main Application Component
 ========================================================= */
 function App() {
-  const [data, setData] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) return { ...emptyData, ...JSON.parse(saved) };
-    } catch {}
-    return emptyData;
-  });
-  const [template, setTemplate] = useState(() => localStorage.getItem(TEMPLATE_KEY) || "modern");
+  const [resumes, setResumes] = useState(loadInitialResumes);
+  const [activeId, setActiveId] = useState(() => localStorage.getItem(ACTIVE_ID_KEY) || "");
+  const activeResume = useMemo(() => resumes.find((r) => r.id === activeId) || resumes[0], [resumes, activeId]);
+  const data = activeResume.data;
+  const template = activeResume.template || "modern";
+
   const [dark, setDark] = useState(() => localStorage.getItem(THEME_KEY) === "dark");
-  const [toast, setToast] = useState("");
+  const [page, setPage] = useState("builder"); // "dashboard" | "builder" | "ai"
+  const [mobilePane, setMobilePane] = useState("editor"); // "editor" | "preview"
+  const [aiTab, setAiTab] = useState("writer"); // "writer" | "ats" | "jd" | "career"
+  const [toast, setToast] = useState({ msg: "", kind: "info" });
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+
+  const [grammarResult, setGrammarResult] = useState(null);
+  const [skillSuggestions, setSkillSuggestions] = useState(null);
+  const [jobDescription, setJobDescription] = useState("");
+  const [jdResult, setJdResult] = useState(null);
+  const [careerResult, setCareerResult] = useState(null);
+  const [showAtsPlain, setShowAtsPlain] = useState(false);
+  const [renamingId, setRenamingId] = useState(null);
+  const [renameDraft, setRenameDraft] = useState("");
 
   const resumeRef = useRef(null);
   const fileRef = useRef(null);
+  const importRef = useRef(null);
 
-  // Persist
-  useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }, [data]);
-  useEffect(() => { localStorage.setItem(TEMPLATE_KEY, template); }, [template]);
+  useEffect(() => {
+    if (activeResume && activeResume.id !== activeId) setActiveId(activeResume.id);
+  }, [activeResume, activeId]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(RESUMES_KEY, JSON.stringify(resumes));
+      if (activeResume) {
+        localStorage.setItem(LEGACY_DATA_KEY, JSON.stringify(activeResume.data));
+        localStorage.setItem(LEGACY_TEMPLATE_KEY, activeResume.template || "modern");
+      }
+    } catch {}
+  }, [resumes, activeResume]);
+
+  useEffect(() => { if (activeId) localStorage.setItem(ACTIVE_ID_KEY, activeId); }, [activeId]);
   useEffect(() => {
     localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
 
-  // Hash-based "shareable link" sim
   useEffect(() => {
     if (location.hash.startsWith("#share=")) {
       try {
-        const decoded = JSON.parse(atob(decodeURIComponent(location.hash.slice(7))));
-        setData(prev => ({ ...prev, ...decoded }));
-        showToast("Loaded shared resume");
-      } catch {}
+        const decoded = decodeSharePayload(decodeURIComponent(location.hash.slice(7)));
+        const sharedData = normalizeResumeData(decoded);
+        const sharedResume = {
+          id: makeId(),
+          title: sharedData.name ? `${sharedData.name} (Shared)` : "Shared Resume",
+          template: "modern",
+          updatedAt: new Date().toISOString(),
+          data: sharedData
+        };
+        setResumes((prev) => [sharedResume, ...prev]);
+        setActiveId(sharedResume.id);
+        history.replaceState(null, "", location.pathname);
+        notify("Loaded shared resume into your workspace");
+      } catch {
+        notify("Could not parse shared resume link", "error");
+      }
     }
   }, []);
 
-  const showToast = (msg) => {
-    setToast(msg);
-    clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => setToast(""), 2200);
+  const notify = (msg, kind = "info") => {
+    setToast({ msg, kind });
+    clearTimeout(notify._t);
+    notify._t = setTimeout(() => setToast({ msg: "", kind: "info" }), 2600);
   };
 
-  const update = (patch) => setData(d => ({ ...d, ...patch }));
+  const liveAts = useMemo(() => AI.analyzeATS(data, template, jobDescription), [data, template, jobDescription]);
 
-  /* ----- Education / Experience / Projects helpers ----- */
-  const updateList = (key, idx, patch) =>
-    setData(d => ({ ...d, [key]: d[key].map((it,i)=> i===idx ? {...it, ...patch} : it) }));
-  const addItem = (key, blank) =>
-    setData(d => ({ ...d, [key]: [...d[key], blank] }));
-  const removeItem = (key, idx) =>
-    setData(d => ({ ...d, [key]: d[key].filter((_,i)=>i!==idx) }));
+  const setActiveResumeData = (updater) => {
+    setResumes((prev) => prev.map((r) => {
+      if (r.id !== activeResume.id) return r;
+      const nextData = typeof updater === "function" ? updater(r.data) : { ...r.data, ...updater };
+      return { ...r, data: nextData, updatedAt: new Date().toISOString() };
+    }));
+  };
 
-  /* ----- Photo upload ----- */
-  const onPhoto = (e) => {
+  const setActiveTemplate = (tpl) => {
+    setResumes((prev) => prev.map((r) => (r.id === activeResume.id ? { ...r, template: tpl, updatedAt: new Date().toISOString() } : r)));
+  };
+
+  const update = (patch) => setActiveResumeData((d) => ({ ...d, ...patch }));
+  const updateList = (key, idx, patch) => setActiveResumeData((d) => ({ ...d, [key]: d[key].map((it, i) => (i === idx ? { ...it, ...patch } : it)) }));
+  const addItem = (key, blank) => setActiveResumeData((d) => ({ ...d, [key]: [...d[key], blank] }));
+  const removeItem = (key, idx) => setActiveResumeData((d) => ({ ...d, [key]: d[key].filter((_, i) => i !== idx) }));
+
+  const createNewResume = (preset) => {
+    const labels = { fresher: "Fresher Resume", experienced: "Experienced Resume", career_switcher: "Career Switcher Resume", blank: "Untitled Resume" };
+    const item = {
+      id: makeId(),
+      title: labels[preset] || "New Resume",
+      template: preset === "fresher" ? "modern" : "ats",
+      updatedAt: new Date().toISOString(),
+      data: createPresetData(preset)
+    };
+    setResumes((prev) => [item, ...prev]);
+    setActiveId(item.id);
+    setPage("builder");
+    notify(`Created ${item.title}`);
+  };
+
+  const duplicateResume = (id) => {
+    const src = resumes.find((r) => r.id === id);
+    if (!src) return;
+    const copy = { id: makeId(), title: `${src.title} (Copy)`, template: src.template, updatedAt: new Date().toISOString(), data: JSON.parse(JSON.stringify(src.data)) };
+    setResumes((prev) => [copy, ...prev]);
+    setActiveId(copy.id);
+    notify("Duplicated resume");
+  };
+
+  const deleteResume = (id) => {
+    if (resumes.length <= 1) { notify("At least one resume must remain in your workspace", "error"); return; }
+    if (!confirm("Delete this resume version? This cannot be undone.")) return;
+    const remaining = resumes.filter((r) => r.id !== id);
+    setResumes(remaining);
+    if (activeId === id) setActiveId(remaining[0].id);
+    notify("Resume deleted");
+  };
+
+  const saveRename = (id) => {
+    const title = renameDraft.trim();
+    if (!title) { setRenamingId(null); return; }
+    setResumes((prev) => prev.map((r) => (r.id === id ? { ...r, title, updatedAt: new Date().toISOString() } : r)));
+    setRenamingId(null);
+    notify("Resume renamed");
+  };
+
+  const exportJson = (resumeObj = activeResume) => {
+    const blob = new Blob([JSON.stringify(resumeObj.data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(resumeObj.data.name || resumeObj.title || "resume").replace(/\s+/g, "_")}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify("Exported resume JSON");
+  };
+
+  const importJson = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => update({ photo: reader.result });
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        const normalized = normalizeResumeData(parsed.data || parsed);
+        const imported = {
+          id: makeId(),
+          title: parsed.title || (normalized.name ? `${normalized.name} (Imported)` : "Imported Resume"),
+          template: parsed.template || "modern",
+          updatedAt: new Date().toISOString(),
+          data: normalized
+        };
+        setResumes((prev) => [imported, ...prev]);
+        setActiveId(imported.id);
+        setPage("builder");
+        notify("Imported resume JSON");
+      } catch {
+        notify("Invalid resume JSON file", "error");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const onPhoto = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { notify("Please select a valid image file", "error"); return; }
+    const reader = new FileReader();
+    reader.onload = () => update({ photo: String(reader.result || "") });
+    reader.onerror = () => notify("Could not read image file", "error");
     reader.readAsDataURL(file);
   };
 
-  /* ----- PDF export (high fidelity using html2canvas) ----- */
   const downloadPDF = async () => {
     const node = resumeRef.current;
-    if (!node) return;
-    showToast("Generating PDF…");
-    const canvas = await html2canvas(node, { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
-    const imgData = canvas.toDataURL("image/jpeg", 0.95);
-    const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ unit: "pt", format: "a4" });
-    const pageW = pdf.internal.pageSize.getWidth();
-    const pageH = pdf.internal.pageSize.getHeight();
-    const imgW = pageW;
-    const imgH = (canvas.height * imgW) / canvas.width;
+    if (!node) {
+      setPage("builder");
+      setMobilePane("preview");
+      notify("Switched to Live Preview — click PDF again to download", "info");
+      return;
+    }
+    if (!window.html2canvas || !window.jspdf) {
+      notify("PDF libraries unavailable offline — use Print -> Save as PDF", "error");
+      return;
+    }
+    setPdfLoading(true);
+    notify("Generating PDF…");
+    try {
+      const canvas = await window.html2canvas(node, { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
+      const imgData = canvas.toDataURL("image/jpeg", 0.95);
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ unit: "pt", format: "a4" });
+      const pageW = pdf.internal.pageSize.getWidth();
+      const pageH = pdf.internal.pageSize.getHeight();
+      const imgW = pageW;
+      const imgH = (canvas.height * imgW) / canvas.width;
 
-    let heightLeft = imgH;
-    let position = 0;
-    pdf.addImage(imgData, "JPEG", 0, position, imgW, imgH);
-    heightLeft -= pageH;
-    while (heightLeft > 0) {
-      position = heightLeft - imgH;
-      pdf.addPage();
+      let heightLeft = imgH;
+      let position = 0;
       pdf.addImage(imgData, "JPEG", 0, position, imgW, imgH);
       heightLeft -= pageH;
+      while (heightLeft > 2) {
+        position = heightLeft - imgH;
+        pdf.addPage();
+        pdf.addImage(imgData, "JPEG", 0, position, imgW, imgH);
+        heightLeft -= pageH;
+      }
+      pdf.save(`${(data.name || "resume").replace(/\s+/g, "_")}.pdf`);
+      notify("PDF downloaded");
+    } catch (err) {
+      notify("PDF export failed: " + (err?.message || "Use Print -> Save as PDF"), "error");
+    } finally {
+      setPdfLoading(false);
     }
-    pdf.save(`${(data.name||"resume").replace(/\s+/g,"_")}.pdf`);
-    showToast("PDF downloaded");
   };
 
-  /* ----- Copy as text ----- */
   const copyText = async () => {
-    const lines = [
-      data.name, data.role, [data.email, data.phone, data.location, data.website].filter(Boolean).join(" · "),
-      "", "SUMMARY", data.summary,
-      "", "SKILLS", data.skills.join(", "),
-      "", "EXPERIENCE",
-      ...data.experience.map(e => `• ${e.role} — ${e.company} (${e.duration})\n  ${e.description}`),
-      "", "PROJECTS",
-      ...data.projects.map(p => `• ${p.title}: ${p.description}\n  Tech: ${p.tech}\n  ${p.github} | ${p.demo}`),
-      "", "EDUCATION",
-      ...data.education.map(e => `• ${e.school} — ${e.degree} (${e.duration}) ${e.details||""}`),
-    ];
-    await navigator.clipboard.writeText(lines.join("\n"));
-    showToast("Copied as plain text");
+    const ok = await copyToClipboard(AI.generateATSPlainText(data));
+    notify(ok ? "Copied ATS plain-text resume" : "Copy failed — view ATS Plain Text tab", ok ? "info" : "error");
   };
 
-  /* ----- Share link ----- */
   const shareLink = async () => {
-    const slim = { ...data, photo: "" }; // drop heavy photo for URL
-    const encoded = btoa(JSON.stringify(slim));
-    const url = `${location.origin}${location.pathname}#share=${encodeURIComponent(encoded)}`;
-    await navigator.clipboard.writeText(url);
-    showToast("Shareable link copied");
+    try {
+      const slim = { ...data, photo: "" };
+      const encoded = encodeSharePayload(slim);
+      const url = `${location.origin === "null" ? "" : location.origin}${location.pathname}#share=${encodeURIComponent(encoded)}`;
+      const ok = await copyToClipboard(url);
+      notify(ok ? "Shareable link copied" : "Could not access clipboard", ok ? "info" : "error");
+    } catch {
+      notify("Could not generate share link", "error");
+    }
   };
 
-  /* ----- Reset ----- */
-  const resetAll = () => {
-    if (confirm("Reset all fields to demo data?")) setData(emptyData);
+  const handleGenerateSummary = async () => {
+    setAiBusy(true);
+    try {
+      const { result } = await AI.runAIAction("summary", { resume: data }, () => AI.generateSummary(data));
+      if (result.summary) { update({ summary: result.summary }); notify("Generated grounded summary (local engine)"); }
+    } finally { setAiBusy(false); }
   };
+
+  const handleImproveExperience = async (idx) => {
+    const item = data.experience[idx];
+    if (!item?.description?.trim()) { notify("Write a draft description first", "error"); return; }
+    setAiBusy(true);
+    try {
+      const { result } = await AI.runAIAction("improve_text", { text: item.description, context: "experience", resume: data }, () => AI.improveText(item.description, "experience"));
+      if (result.improved) { updateList("experience", idx, { description: result.improved }); notify("Improved bullets (local engine)"); }
+    } finally { setAiBusy(false); }
+  };
+
+  const handleImproveProject = async (idx) => {
+    const item = data.projects[idx];
+    if (!item?.description?.trim()) { notify("Enter a project description first", "error"); return; }
+    setAiBusy(true);
+    try {
+      const { result } = await AI.runAIAction("improve_text", { text: item.description, context: "project", resume: data }, () => AI.improveText(item.description, "project"));
+      if (result.improved) { updateList("projects", idx, { description: result.improved }); notify("Polished project description (local engine)"); }
+    } finally { setAiBusy(false); }
+  };
+
+  const handleSuggestSkills = async () => {
+    setAiBusy(true);
+    try {
+      const { result } = await AI.runAIAction("suggest_skills", { resume: data }, () => AI.suggestSkills(data));
+      setSkillSuggestions(result);
+      notify("Updated grounded skill suggestions");
+    } finally { setAiBusy(false); }
+  };
+
+  const handleGrammarCheck = async () => {
+    setAiBusy(true);
+    try {
+      const { result } = await AI.runAIAction("grammar_check", { resume: data }, () => AI.checkGrammarAndStyle(data));
+      setGrammarResult(result);
+      notify(result.issues.length ? `Found ${result.issues.length} writing suggestions` : "No grammar or phrasing issues detected");
+    } finally { setAiBusy(false); }
+  };
+
+  const handleMatchJD = async () => {
+    if (!jobDescription.trim()) { notify("Paste a job description first", "error"); return; }
+    setAiBusy(true);
+    try {
+      const { result } = await AI.runAIAction("jd_match", { resume: data, jobDescription }, () => AI.matchJobDescription(data, jobDescription));
+      setJdResult(result);
+      notify(`Job match analysis ready (${result.matchScore}% match)`);
+    } finally { setAiBusy(false); }
+  };
+
+  const handleRunCareerAssistant = async () => {
+    setAiBusy(true);
+    try {
+      const { result } = await AI.runAIAction("career_assistant", { resume: data }, () => AI.runCareerAssistant(data));
+      setCareerResult(result);
+      notify("Career Assistant insights ready");
+    } finally { setAiBusy(false); }
+  };
+
+  const addVerifiedSkill = (skill) => {
+    if (data.skills.some((s) => s.toLowerCase() === skill.toLowerCase())) return;
+    update({ skills: [...data.skills, skill] });
+    notify(`Added "${skill}" to skills`);
+  };
+
+  const createTailoredVersion = () => {
+    if (!jdResult) return;
+    const copy = {
+      id: makeId(),
+      title: `${activeResume.title} — Tailored`,
+      template: "ats",
+      updatedAt: new Date().toISOString(),
+      data: { ...JSON.parse(JSON.stringify(data)), summary: jdResult.tailoredSummary || data.summary }
+    };
+    setResumes((prev) => [copy, ...prev]);
+    setActiveId(copy.id);
+    setPage("builder");
+    notify("Created tailored ATS version");
+  };
+
+  const resetActiveToPreset = () => {
+    if (confirm("Reset this resume to sample data for its current career level?")) {
+      setActiveResumeData(createPresetData(data.careerLevel || "experienced"));
+      notify("Reset to sample data");
+    }
+  };
+
+  const scoreColor = liveAts.score >= 80 ? "text-emerald-600 dark:text-emerald-400" : liveAts.score >= 60 ? "text-amber-600 dark:text-amber-400" : "text-rose-600 dark:text-rose-400";
 
   return (
-    <div className="min-h-screen">
-      {/* Top Nav */}
-      <header className="sticky top-0 z-30 backdrop-blur bg-white/70 dark:bg-slate-950/60 border-b border-slate-200/60 dark:border-slate-800/60">
-        <div className="max-w-[1400px] mx-auto px-5 py-3 flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-indigo-600 grid place-items-center text-white">
-              <Icon path={I.sparkle} className="w-5 h-5"/>
+    <div className="min-h-screen flex flex-col">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-30 backdrop-blur bg-white/80 dark:bg-slate-950/75 border-b border-slate-200/70 dark:border-slate-800/70">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-indigo-600 grid place-items-center text-white shadow-sm">
+              <Icon path={I.sparkle} className="w-5 h-5" />
             </div>
             <div>
-              <p className="font-bold leading-none">ResumeForge</p>
-              <p className="text-[10px] text-slate-500 uppercase tracking-widest">Premium Resume Builder</p>
+              <div className="flex items-center gap-2">
+                <p className="font-bold leading-none text-slate-900 dark:text-white">ResumeForge</p>
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-brand-500/10 text-brand-600 dark:text-brand-300">
+                  Local Engine
+                </span>
+              </div>
+              <p className="text-[10px] text-slate-500 uppercase tracking-widest mt-0.5">AI Resume &amp; ATS Studio</p>
             </div>
           </div>
 
-          <div className="ml-auto flex items-center gap-2">
-            <Btn variant="ghost" onClick={copyText}><Icon path={I.copy} className="w-4 h-4"/>Copy</Btn>
-            <Btn variant="ghost" onClick={shareLink}><Icon path={I.share} className="w-4 h-4"/>Share</Btn>
-            <Btn variant="ghost" onClick={()=>window.print()}><Icon path={I.print} className="w-4 h-4"/>Print</Btn>
-            <Btn onClick={downloadPDF}><Icon path={I.download} className="w-4 h-4"/>Download PDF</Btn>
-            <button
-              onClick={()=>setDark(v=>!v)}
-              className="ml-1 w-9 h-9 grid place-items-center rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-              title="Toggle theme">
-              <Icon path={dark ? I.sun : I.moon} className="w-4 h-4"/>
+          <nav className="flex items-center gap-1 bg-slate-100/80 dark:bg-slate-900 p-1 rounded-xl">
+            {[
+              { id: "dashboard", label: "My Resumes", icon: I.folder },
+              { id: "builder", label: "Editor & Preview", icon: I.user },
+              { id: "ai", label: "AI & ATS Studio", icon: I.sparkle }
+            ].map((tab) => (
+              <button key={tab.id} type="button" onClick={() => setPage(tab.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition ${
+                  page === tab.id ? "bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-300 shadow-sm" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}>
+                <Icon path={tab.icon} className="w-4 h-4" />
+                <span>{tab.label}</span>
+              </button>
+            ))}
+          </nav>
+
+          <div className="ml-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-900 text-xs">
+              <span className="text-slate-500">ATS:</span>
+              <span className={`font-bold ${scoreColor}`}>{liveAts.score}/100</span>
+            </div>
+            <Btn variant="ghost" size="sm" onClick={copyText} title="Copy ATS Plain Text">
+              <Icon path={I.copy} className="w-4 h-4" /><span className="hidden sm:inline">Copy</span>
+            </Btn>
+            <Btn variant="ghost" size="sm" onClick={shareLink} title="Copy Shareable Link">
+              <Icon path={I.share} className="w-4 h-4" /><span className="hidden sm:inline">Share</span>
+            </Btn>
+            <Btn variant="ghost" size="sm" onClick={() => { setPage("builder"); setTimeout(() => window.print(), 100); }} title="Print Resume">
+              <Icon path={I.print} className="w-4 h-4" /><span className="hidden sm:inline">Print</span>
+            </Btn>
+            <Btn size="sm" onClick={downloadPDF} disabled={pdfLoading}>
+              <Icon path={I.download} className="w-4 h-4" /><span>{pdfLoading ? "Exporting..." : "PDF"}</span>
+            </Btn>
+            <button type="button" onClick={() => setDark((v) => !v)}
+              className="w-8 h-8 grid place-items-center rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              title="Toggle theme" aria-label="Toggle dark mode">
+              <Icon path={dark ? I.sun : I.moon} className="w-4 h-4" />
             </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-[1400px] mx-auto px-5 py-6 grid lg:grid-cols-2 gap-6">
-        {/* LEFT — Form */}
-        <div className="space-y-5 animate-fade-in">
-          {/* Template picker */}
+      {/* VIEW 1: DASHBOARD */}
+      {page === "dashboard" && (
+        <main className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1 animate-enter">
+          <div className="grid sm:grid-cols-3 gap-4">
+            <Card className="p-5">
+              <p className="text-xs uppercase tracking-wider text-slate-500">Saved Resumes</p>
+              <p className="text-3xl font-bold mt-1">{resumes.length}</p>
+              <p className="text-xs text-slate-500 mt-1">Stored locally in your browser</p>
+            </Card>
+            <Card className="p-5">
+              <p className="text-xs uppercase tracking-wider text-slate-500">Active Resume ATS Score</p>
+              <p className={`text-3xl font-bold mt-1 ${scoreColor}`}>{liveAts.score} / 100</p>
+              <p className="text-xs text-slate-500 mt-1">{liveAts.grade} · {activeResume.title}</p>
+            </Card>
+            <Card className="p-5 flex flex-col justify-between">
+              <div>
+                <p className="text-xs uppercase tracking-wider text-slate-500">Import / Backup</p>
+                <p className="text-sm font-medium mt-1">Export or import portable JSON resumes</p>
+              </div>
+              <div className="flex gap-2 mt-3">
+                <input ref={importRef} type="file" accept="application/json" className="hidden" onChange={importJson} />
+                <Btn variant="outline" size="sm" onClick={() => importRef.current?.click()}><Icon path={I.upload} className="w-4 h-4" />Import JSON</Btn>
+                <Btn variant="ghost" size="sm" onClick={() => exportJson(activeResume)}><Icon path={I.download} className="w-4 h-4" />Export Active</Btn>
+              </div>
+            </Card>
+          </div>
+
           <Card className="p-5">
-            <SectionTitle icon={I.sparkle} title="Choose a Template" />
-            <div className="grid grid-cols-3 gap-3">
-              {TEMPLATES.map(t => (
-                <button key={t.id} onClick={()=>setTemplate(t.id)}
-                  className={`text-left rounded-xl border p-3 transition hover:-translate-y-0.5 hover:shadow ${
-                    template===t.id
-                      ? "border-brand-500 ring-2 ring-brand-500/30 bg-brand-50/60 dark:bg-brand-500/10"
-                      : "border-slate-200 dark:border-slate-700"
-                  }`}>
-                  <div className={`h-16 rounded-md mb-2 ${
-                    t.id==='modern' ? 'bg-gradient-to-br from-slate-100 to-slate-200'
-                    : t.id==='professional' ? 'bg-gradient-to-br from-amber-50 to-stone-200'
-                    : 'bg-gradient-to-br from-brand-500 to-indigo-600'}`}/>
-                  <p className="font-semibold text-sm">{t.name}</p>
-                  <p className="text-xs text-slate-500">{t.desc}</p>
+            <SectionTitle icon={I.plus} title="Create a New Resume Version" subtitle="Start from a career-stage structure or a clean blank slate" />
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                { id: "fresher", title: "Fresher / Graduate", desc: "Education & academic projects first" },
+                { id: "experienced", title: "Experienced Pro", desc: "Work experience & impact metrics" },
+                { id: "career_switcher", title: "Career Switcher", desc: "Transferable skills + target role" },
+                { id: "blank", title: "Blank Resume", desc: "Start completely from scratch" }
+              ].map((p) => (
+                <button key={p.id} type="button" onClick={() => createNewResume(p.id)}
+                  className="text-left rounded-xl border border-slate-200 dark:border-slate-700 p-4 hover:border-brand-500 hover:bg-brand-50/40 dark:hover:bg-brand-500/10 transition">
+                  <p className="font-semibold text-sm">{p.title}</p>
+                  <p className="text-xs text-slate-500 mt-1">{p.desc}</p>
                 </button>
               ))}
             </div>
           </Card>
 
-          {/* Personal info */}
           <Card className="p-5">
-            <SectionTitle icon={I.user} title="Personal Information"
-              action={<Btn variant="danger" onClick={resetAll}><Icon path={I.trash} className="w-4 h-4"/>Reset</Btn>}/>
-            <div className="flex items-center gap-4 mb-4">
-              <Avatar photo={data.photo} name={data.name} size={72}/>
-              <div className="flex gap-2">
-                <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onPhoto}/>
-                <Btn variant="outline" onClick={()=>fileRef.current?.click()}>Upload Photo</Btn>
-                {data.photo && <Btn variant="ghost" onClick={()=>update({photo:""})}>Remove</Btn>}
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Full Name"><Input value={data.name} onChange={e=>update({name:e.target.value})}/></Field>
-              <Field label="Role / Title"><Input value={data.role} onChange={e=>update({role:e.target.value})}/></Field>
-              <Field label="Email"><Input type="email" value={data.email} onChange={e=>update({email:e.target.value})}/></Field>
-              <Field label="Phone"><Input value={data.phone} onChange={e=>update({phone:e.target.value})}/></Field>
-              <Field label="Location"><Input value={data.location} onChange={e=>update({location:e.target.value})}/></Field>
-              <Field label="Website"><Input value={data.website} onChange={e=>update({website:e.target.value})}/></Field>
-            </div>
-            <div className="mt-3">
-              <Field label="Professional Summary">
-                <Textarea value={data.summary} onChange={e=>update({summary:e.target.value})} />
-              </Field>
+            <SectionTitle icon={I.folder} title="Your Resumes" subtitle="Edit, duplicate for job applications, or export any version" />
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {resumes.map((r) => {
+                const isActive = r.id === activeResume.id;
+                const ats = AI.analyzeATS(r.data, r.template || "modern");
+                return (
+                  <div key={r.id} className={`rounded-2xl border p-4 flex flex-col justify-between transition ${
+                    isActive ? "border-brand-500 ring-2 ring-brand-500/20 bg-brand-50/30 dark:bg-brand-500/5" : "border-slate-200 dark:border-slate-700"
+                  }`}>
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        {renamingId === r.id ? (
+                          <div className="flex gap-1.5 flex-1">
+                            <Input value={renameDraft} onChange={(e) => setRenameDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && saveRename(r.id)} />
+                            <Btn size="sm" onClick={() => saveRename(r.id)}>Save</Btn>
+                          </div>
+                        ) : (
+                          <div>
+                            <h4 className="font-semibold text-slate-900 dark:text-white">{r.title}</h4>
+                            <p className="text-xs text-slate-500 mt-0.5">{r.data.name || "Unnamed"} · {r.data.role || "No role set"}</p>
+                          </div>
+                        )}
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">ATS {ats.score}%</span>
+                      </div>
+                      <div className="flex flex-wrap gap-2 mt-3 text-[11px] text-slate-500">
+                        <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">{TEMPLATES.find((t) => t.id === r.template)?.name || "Modern"}</span>
+                        <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 capitalize">{(r.data.careerLevel || "experienced").replace("_", " ")}</span>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 mt-4 pt-3 border-t border-slate-200/70 dark:border-slate-800">
+                      <Btn size="sm" onClick={() => { setActiveId(r.id); setPage("builder"); }}>{isActive ? "Continue Editing" : "Open Editor"}</Btn>
+                      <Btn variant="ghost" size="sm" onClick={() => { setRenamingId(r.id); setRenameDraft(r.title); }}>Rename</Btn>
+                      <Btn variant="ghost" size="sm" onClick={() => duplicateResume(r.id)}><Icon path={I.duplicate} className="w-3.5 h-3.5" />Duplicate</Btn>
+                      <Btn variant="ghost" size="sm" onClick={() => exportJson(r)}>JSON</Btn>
+                      <Btn variant="danger" size="sm" onClick={() => deleteResume(r.id)}><Icon path={I.trash} className="w-3.5 h-3.5" /></Btn>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </Card>
-
-          {/* Skills */}
-          <Card className="p-5">
-            <SectionTitle icon={I.code} title="Skills"/>
-            <SkillsInput value={data.skills} onChange={(skills)=>update({skills})}/>
-          </Card>
-
-          {/* Experience */}
-          <Card className="p-5">
-            <SectionTitle icon={I.briefcase} title="Experience"
-              action={<Btn variant="ghost" onClick={()=>addItem("experience", {role:"",company:"",duration:"",description:""})}>
-                <Icon path={I.plus} className="w-4 h-4"/>Add
-              </Btn>}/>
-            <div className="space-y-3">
-              {data.experience.map((e,i)=>(
-                <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 animate-slide-up">
-                  <div className="grid grid-cols-2 gap-2">
-                    <Input placeholder="Role" value={e.role} onChange={ev=>updateList("experience",i,{role:ev.target.value})}/>
-                    <Input placeholder="Company" value={e.company} onChange={ev=>updateList("experience",i,{company:ev.target.value})}/>
-                    <Input placeholder="Duration (e.g. 2022 — Present)" className="col-span-2" value={e.duration} onChange={ev=>updateList("experience",i,{duration:ev.target.value})}/>
-                    <Textarea placeholder="Description / achievements" className="col-span-2" value={e.description} onChange={ev=>updateList("experience",i,{description:ev.target.value})}/>
-                  </div>
-                  <div className="flex justify-end mt-2">
-                    <Btn variant="danger" onClick={()=>removeItem("experience",i)}><Icon path={I.trash} className="w-4 h-4"/>Remove</Btn>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          {/* Projects */}
-          <Card className="p-5">
-            <SectionTitle icon={I.code} title="Projects"
-              action={<Btn variant="ghost" onClick={()=>addItem("projects",{title:"",description:"",tech:"",github:"",demo:""})}>
-                <Icon path={I.plus} className="w-4 h-4"/>Add Project
-              </Btn>}/>
-            <div className="grid sm:grid-cols-2 gap-3">
-              {data.projects.map((p,i)=>(
-                <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2 hover:shadow-md transition animate-slide-up">
-                  <Input placeholder="Project title" value={p.title} onChange={ev=>updateList("projects",i,{title:ev.target.value})}/>
-                  <Textarea placeholder="Description" value={p.description} onChange={ev=>updateList("projects",i,{description:ev.target.value})}/>
-                  <Input placeholder="Tech stack" value={p.tech} onChange={ev=>updateList("projects",i,{tech:ev.target.value})}/>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Input placeholder="GitHub URL" value={p.github} onChange={ev=>updateList("projects",i,{github:ev.target.value})}/>
-                    <Input placeholder="Live demo URL" value={p.demo} onChange={ev=>updateList("projects",i,{demo:ev.target.value})}/>
-                  </div>
-                  <div className="flex justify-end">
-                    <Btn variant="danger" onClick={()=>removeItem("projects",i)}><Icon path={I.trash} className="w-4 h-4"/>Remove</Btn>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          {/* Education */}
-          <Card className="p-5">
-            <SectionTitle icon={I.cap} title="Education"
-              action={<Btn variant="ghost" onClick={()=>addItem("education",{school:"",degree:"",duration:"",details:""})}>
-                <Icon path={I.plus} className="w-4 h-4"/>Add
-              </Btn>}/>
-            <div className="space-y-3">
-              {data.education.map((e,i)=>(
-                <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 grid grid-cols-2 gap-2 animate-slide-up">
-                  <Input placeholder="School" value={e.school} onChange={ev=>updateList("education",i,{school:ev.target.value})}/>
-                  <Input placeholder="Degree" value={e.degree} onChange={ev=>updateList("education",i,{degree:ev.target.value})}/>
-                  <Input placeholder="Duration" value={e.duration} onChange={ev=>updateList("education",i,{duration:ev.target.value})}/>
-                  <Input placeholder="Details (GPA, honors)" value={e.details} onChange={ev=>updateList("education",i,{details:ev.target.value})}/>
-                  <div className="col-span-2 flex justify-end">
-                    <Btn variant="danger" onClick={()=>removeItem("education",i)}><Icon path={I.trash} className="w-4 h-4"/>Remove</Btn>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-
-        {/* RIGHT — Live Preview */}
-        <div className="lg:sticky lg:top-20 lg:self-start animate-fade-in">
-          <div className="flex items-center justify-between mb-3 px-1">
-            <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Live Preview · {TEMPLATES.find(t=>t.id===template)?.name}</p>
-            <p className="text-xs text-slate-400">Auto-saved</p>
-          </div>
-          <div className="overflow-auto max-h-[calc(100vh-7rem)] rounded-2xl">
-            <div id="resume-print" ref={resumeRef}>
-              <ResumePreview data={data} template={template}/>
-            </div>
-          </div>
-        </div>
-      </main>
-
-      {/* Toast */}
-      {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-sm px-4 py-2.5 rounded-full shadow-lg animate-slide-up">
-          {toast}
-        </div>
+        </main>
       )}
 
-      <footer className="text-center text-xs text-slate-500 py-6">
-        Built with React, Tailwind & jsPDF · Your data stays in your browser
+      {/* VIEW 2: EDITOR & PREVIEW */}
+      {page === "builder" && (
+        <main className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 flex-1 animate-enter">
+          <div className="flex lg:hidden items-center justify-between gap-2 mb-4">
+            <div className="flex bg-slate-200/70 dark:bg-slate-800 p-1 rounded-xl w-full">
+              <button type="button" onClick={() => setMobilePane("editor")}
+                className={`flex-1 py-2 text-xs font-semibold rounded-lg ${mobilePane === "editor" ? "bg-white dark:bg-slate-900 shadow-sm text-brand-600" : "text-slate-600 dark:text-slate-300"}`}>Editor</button>
+              <button type="button" onClick={() => setMobilePane("preview")}
+                className={`flex-1 py-2 text-xs font-semibold rounded-lg ${mobilePane === "preview" ? "bg-white dark:bg-slate-900 shadow-sm text-brand-600" : "text-slate-600 dark:text-slate-300"}`}>Live Preview</button>
+            </div>
+          </div>
+
+          <div className="grid lg:grid-cols-2 gap-6">
+            <div className={`space-y-5 ${mobilePane === "preview" ? "hidden lg:block" : ""}`}>
+              <Card className="p-5">
+                <SectionTitle
+                  icon={I.sparkle}
+                  title="Template &amp; Career Profile"
+                  subtitle={`Editing: ${activeResume.title}`}
+                  action={<Btn variant="outline" size="sm" onClick={() => { setPage("ai"); setAiTab("ats"); }}><Icon path={I.target} className="w-4 h-4" />ATS: {liveAts.score}/100</Btn>}
+                />
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4">
+                  {TEMPLATES.map((t) => (
+                    <button key={t.id} type="button" onClick={() => setActiveTemplate(t.id)}
+                      className={`text-left rounded-xl border p-2.5 transition ${
+                        template === t.id ? "border-brand-500 ring-2 ring-brand-500/25 bg-brand-50/60 dark:bg-brand-500/10" : "border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                      }`}>
+                      <div className={`h-8 rounded-md mb-1.5 ${
+                        t.id === "modern" ? "bg-gradient-to-br from-slate-100 to-slate-200"
+                        : t.id === "minimal" ? "bg-slate-50 border border-slate-200"
+                        : t.id === "professional" ? "bg-gradient-to-br from-amber-50 to-stone-200"
+                        : t.id === "creative" ? "bg-gradient-to-br from-brand-500 to-indigo-600"
+                        : "bg-white border-2 border-slate-800"
+                      }`} />
+                      <p className="font-semibold text-xs">{t.name}</p>
+                      <p className="text-[10px] text-slate-500">{t.desc}</p>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid sm:grid-cols-3 gap-2">
+                  {CAREER_LEVELS.map((lvl) => (
+                    <button key={lvl.id} type="button" onClick={() => update({ careerLevel: lvl.id })}
+                      className={`text-left rounded-xl border p-2.5 transition ${
+                        (data.careerLevel || "experienced") === lvl.id ? "border-brand-500 bg-brand-50/60 dark:bg-brand-500/10" : "border-slate-200 dark:border-slate-700"
+                      }`}>
+                      <p className="text-xs font-semibold">{lvl.label}</p>
+                      <p className="text-[11px] text-slate-500">{lvl.hint}</p>
+                    </button>
+                  ))}
+                </div>
+              </Card>
+
+              <Card className="p-5">
+                <SectionTitle icon={I.user} title="Personal Information"
+                  action={<Btn variant="danger" size="sm" onClick={resetActiveToPreset}><Icon path={I.trash} className="w-4 h-4" />Reset</Btn>} />
+                <div className="flex items-center gap-4 mb-4">
+                  <Avatar photo={data.photo} name={data.name} size={64} />
+                  <div className="flex flex-wrap gap-2">
+                    <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onPhoto} />
+                    <Btn variant="outline" size="sm" onClick={() => fileRef.current?.click()}>Upload Photo</Btn>
+                    {data.photo && <Btn variant="ghost" size="sm" onClick={() => update({ photo: "" })}>Remove</Btn>}
+                  </div>
+                </div>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <Field label="Full Name"><Input value={data.name} onChange={(e) => update({ name: e.target.value })} placeholder="e.g. Alex Johnson" /></Field>
+                  <Field label="Current / Headline Role"><Input value={data.role} onChange={(e) => update({ role: e.target.value })} placeholder="e.g. Senior Frontend Engineer" /></Field>
+                  <Field label="Target Role"><Input value={data.targetRole || ""} onChange={(e) => update({ targetRole: e.target.value })} placeholder="e.g. Full-Stack Engineer" /></Field>
+                  <Field label="Email"><Input type="email" value={data.email} onChange={(e) => update({ email: e.target.value })} placeholder="alex@email.com" /></Field>
+                  <Field label="Phone"><Input value={data.phone} onChange={(e) => update({ phone: e.target.value })} placeholder="+1 (555) 123-4567" /></Field>
+                  <Field label="Location"><Input value={data.location} onChange={(e) => update({ location: e.target.value })} placeholder="City, State" /></Field>
+                  <Field label="Portfolio / Website"><Input value={data.website} onChange={(e) => update({ website: e.target.value })} placeholder="yourdomain.dev" /></Field>
+                  <Field label="LinkedIn"><Input value={data.linkedin || ""} onChange={(e) => update({ linkedin: e.target.value })} placeholder="linkedin.com/in/username" /></Field>
+                  <Field label="GitHub"><Input value={data.github || ""} onChange={(e) => update({ github: e.target.value })} placeholder="github.com/username" /></Field>
+                </div>
+                <div className="mt-4">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Professional Summary</span>
+                    <Btn variant="ai" size="sm" disabled={aiBusy} onClick={handleGenerateSummary}><Icon path={I.sparkle} className="w-3.5 h-3.5" />AI Generate Summary</Btn>
+                  </div>
+                  <Textarea value={data.summary} onChange={(e) => update({ summary: e.target.value })} placeholder="Write a concise 2-4 sentence summary, or click AI Generate Summary..." />
+                </div>
+              </Card>
+
+              <Card className="p-5">
+                <SectionTitle icon={I.code} title="Technical &amp; Soft Skills" subtitle="Add languages, frameworks, tools, and verified soft skills"
+                  action={<Btn variant="ai" size="sm" disabled={aiBusy} onClick={() => { handleSuggestSkills(); setPage("ai"); setAiTab("writer"); }}><Icon path={I.sparkle} className="w-3.5 h-3.5" />Suggest Skills</Btn>} />
+                <SkillsInput value={data.skills} onChange={(skills) => update({ skills })} />
+              </Card>
+
+              <Card className="p-5">
+                <SectionTitle icon={I.briefcase} title="Experience" subtitle="One bullet per line"
+                  action={<Btn variant="ghost" size="sm" onClick={() => addItem("experience", { role: "", company: "", duration: "", description: "" })}><Icon path={I.plus} className="w-4 h-4" />Add</Btn>} />
+                {data.experience.length === 0 ? (
+                  <EmptyState text="No work or internship experience added yet." action={<Btn variant="outline" size="sm" onClick={() => addItem("experience", { role: "", company: "", duration: "", description: "" })}>Add Experience / Internship</Btn>} />
+                ) : (
+                  <div className="space-y-3">
+                    {data.experience.map((item, i) => (
+                      <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2">
+                        <div className="grid sm:grid-cols-2 gap-2">
+                          <Input placeholder="Role / Title" value={item.role} onChange={(ev) => updateList("experience", i, { role: ev.target.value })} />
+                          <Input placeholder="Company" value={item.company} onChange={(ev) => updateList("experience", i, { company: ev.target.value })} />
+                          <Input placeholder="Duration (e.g. 2022 — Present)" className="sm:col-span-2" value={item.duration} onChange={(ev) => updateList("experience", i, { duration: ev.target.value })} />
+                          <Textarea placeholder="Responsibilities and measurable achievements (one per line)" className="sm:col-span-2" value={item.description} onChange={(ev) => updateList("experience", i, { description: ev.target.value })} />
+                        </div>
+                        <div className="flex flex-wrap justify-between gap-2">
+                          <Btn variant="ai" size="sm" disabled={aiBusy} onClick={() => handleImproveExperience(i)}><Icon path={I.sparkle} className="w-3.5 h-3.5" />Improve Bullets</Btn>
+                          <Btn variant="danger" size="sm" onClick={() => removeItem("experience", i)}><Icon path={I.trash} className="w-3.5 h-3.5" />Remove</Btn>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+
+              <Card className="p-5">
+                <SectionTitle icon={I.code} title="Projects"
+                  action={<Btn variant="ghost" size="sm" onClick={() => addItem("projects", { title: "", description: "", tech: "", github: "", demo: "" })}><Icon path={I.plus} className="w-4 h-4" />Add Project</Btn>} />
+                {data.projects.length === 0 ? (
+                  <EmptyState text="Add academic, open-source, or production projects." action={<Btn variant="outline" size="sm" onClick={() => addItem("projects", { title: "", description: "", tech: "", github: "", demo: "" })}>Add Project</Btn>} />
+                ) : (
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    {data.projects.map((p, i) => (
+                      <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2">
+                        <Input placeholder="Project title" value={p.title} onChange={(ev) => updateList("projects", i, { title: ev.target.value })} />
+                        <Textarea placeholder="What you built and solved" value={p.description} onChange={(ev) => updateList("projects", i, { description: ev.target.value })} />
+                        <Input placeholder="Tech stack (e.g. React, Python)" value={p.tech} onChange={(ev) => updateList("projects", i, { tech: ev.target.value })} />
+                        <div className="grid grid-cols-2 gap-2">
+                          <Input placeholder="GitHub URL" value={p.github} onChange={(ev) => updateList("projects", i, { github: ev.target.value })} />
+                          <Input placeholder="Live demo URL" value={p.demo} onChange={(ev) => updateList("projects", i, { demo: ev.target.value })} />
+                        </div>
+                        <div className="flex justify-between gap-2 pt-1">
+                          <Btn variant="ai" size="sm" disabled={aiBusy} onClick={() => handleImproveProject(i)}><Icon path={I.sparkle} className="w-3.5 h-3.5" />Improve</Btn>
+                          <Btn variant="danger" size="sm" onClick={() => removeItem("projects", i)}><Icon path={I.trash} className="w-3.5 h-3.5" />Remove</Btn>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+
+              <Card className="p-5">
+                <SectionTitle icon={I.cap} title="Education"
+                  action={<Btn variant="ghost" size="sm" onClick={() => addItem("education", { school: "", degree: "", duration: "", details: "" })}><Icon path={I.plus} className="w-4 h-4" />Add</Btn>} />
+                {data.education.length === 0 ? (
+                  <EmptyState text="Add degrees, diplomas, or bootcamps." action={<Btn variant="outline" size="sm" onClick={() => addItem("education", { school: "", degree: "", duration: "", details: "" })}>Add Education</Btn>} />
+                ) : (
+                  <div className="space-y-3">
+                    {data.education.map((ed, i) => (
+                      <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 grid sm:grid-cols-2 gap-2">
+                        <Input placeholder="School / University" value={ed.school} onChange={(ev) => updateList("education", i, { school: ev.target.value })} />
+                        <Input placeholder="Degree / Program" value={ed.degree} onChange={(ev) => updateList("education", i, { degree: ev.target.value })} />
+                        <Input placeholder="Duration" value={ed.duration} onChange={(ev) => updateList("education", i, { duration: ev.target.value })} />
+                        <Input placeholder="Details (GPA, coursework, honors)" value={ed.details} onChange={(ev) => updateList("education", i, { details: ev.target.value })} />
+                        <div className="sm:col-span-2 flex justify-end">
+                          <Btn variant="danger" size="sm" onClick={() => removeItem("education", i)}><Icon path={I.trash} className="w-3.5 h-3.5" />Remove</Btn>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+
+              <Card className="p-5">
+                <SectionTitle icon={I.shield} title="Certifications"
+                  action={<Btn variant="ghost" size="sm" onClick={() => addItem("certifications", { name: "", issuer: "", year: "" })}><Icon path={I.plus} className="w-4 h-4" />Add</Btn>} />
+                {data.certifications.length === 0 ? (
+                  <EmptyState text="Add verified industry or course certifications." action={<Btn variant="outline" size="sm" onClick={() => addItem("certifications", { name: "", issuer: "", year: "" })}>Add Certification</Btn>} />
+                ) : (
+                  <div className="space-y-2.5">
+                    {data.certifications.map((c, i) => (
+                      <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 grid sm:grid-cols-3 gap-2 items-center">
+                        <Input placeholder="Certification name" value={c.name} onChange={(ev) => updateList("certifications", i, { name: ev.target.value })} />
+                        <Input placeholder="Issuer" value={c.issuer} onChange={(ev) => updateList("certifications", i, { issuer: ev.target.value })} />
+                        <div className="flex gap-2">
+                          <Input placeholder="Year" value={c.year} onChange={(ev) => updateList("certifications", i, { year: ev.target.value })} />
+                          <Btn variant="danger" size="sm" onClick={() => removeItem("certifications", i)}><Icon path={I.trash} className="w-3.5 h-3.5" /></Btn>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+
+              <Card className="p-5">
+                <SectionTitle icon={I.award} title="Achievements &amp; Awards"
+                  action={<Btn variant="ghost" size="sm" onClick={() => addItem("achievements", { title: "", description: "" })}><Icon path={I.plus} className="w-4 h-4" />Add</Btn>} />
+                {data.achievements.length === 0 ? (
+                  <EmptyState text="Add hackathon wins, scholarships, publications, or awards." action={<Btn variant="outline" size="sm" onClick={() => addItem("achievements", { title: "", description: "" })}>Add Achievement</Btn>} />
+                ) : (
+                  <div className="space-y-2.5">
+                    {data.achievements.map((a, i) => (
+                      <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 grid sm:grid-cols-2 gap-2 items-center">
+                        <Input placeholder="Achievement title" value={a.title} onChange={(ev) => updateList("achievements", i, { title: ev.target.value })} />
+                        <div className="flex gap-2">
+                          <Input placeholder="Details" value={a.description} onChange={(ev) => updateList("achievements", i, { description: ev.target.value })} />
+                          <Btn variant="danger" size="sm" onClick={() => removeItem("achievements", i)}><Icon path={I.trash} className="w-3.5 h-3.5" /></Btn>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            </div>
+
+            <div className={`lg:sticky lg:top-20 lg:self-start ${mobilePane === "editor" ? "hidden lg:block" : ""}`}>
+              <div className="flex items-center justify-between mb-2.5 px-1">
+                <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Live Preview · {TEMPLATES.find((t) => t.id === template)?.name}</p>
+                <p className="text-xs text-slate-500">Auto-saved locally</p>
+              </div>
+              <div className="overflow-auto max-h-[calc(100vh-7.5rem)] rounded-2xl border border-slate-200/70 dark:border-slate-800">
+                <div id="resume-print" ref={resumeRef}>
+                  <ResumePreview data={data} template={template} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+      )}
+
+      {/* VIEW 3: AI & ATS STUDIO */}
+      {page === "ai" && (
+        <main className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1 animate-enter">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {[
+                { id: "writer", label: "AI Writer & Grammar" },
+                { id: "ats", label: `ATS Checker (${liveAts.score}%)` },
+                { id: "jd", label: "Job Description Match" },
+                { id: "career", label: "Career Assistant" }
+              ].map((t) => (
+                <button key={t.id} type="button" onClick={() => setAiTab(t.id)}
+                  className={`px-4 py-2 rounded-xl text-sm font-medium transition ${
+                    aiTab === t.id ? "bg-brand-500 text-white shadow-glass" : "bg-white/80 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                  }`}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-slate-500">
+              Active resume: <span className="font-semibold text-slate-700 dark:text-slate-200">{activeResume.title}</span> · Integrity mode: never fabricates facts
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-brand-200/80 dark:border-brand-800/60 bg-brand-50/70 dark:bg-brand-950/30 px-4 py-2.5 text-xs text-slate-700 dark:text-slate-300">
+            <strong>Honest Engine Mode:</strong> Summary generation, action-verb rewriting, grammar checks, ATS scoring, JD keyword matching, and career insights run deterministically inside this HTML file with zero external API keys. Open-ended generative LLM rewriting requires a separate external AI API backend (not bundled here so secrets are never exposed in browser code).
+          </div>
+
+          {aiTab === "writer" && (
+            <div className="grid lg:grid-cols-2 gap-6">
+              <Card className="p-5 space-y-4">
+                <SectionTitle icon={I.sparkle} title="Summary &amp; Grammar Polish" subtitle="Uses only verified details from your active resume" />
+                <div className="flex flex-wrap gap-2">
+                  <Btn variant="ai" disabled={aiBusy} onClick={handleGenerateSummary}><Icon path={I.sparkle} className="w-4 h-4" />Regenerate Summary</Btn>
+                  <Btn variant="outline" disabled={aiBusy} onClick={handleGrammarCheck}><Icon path={I.check} className="w-4 h-4" />Run Grammar &amp; Style Check</Btn>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Current Summary</p>
+                  <Textarea value={data.summary} onChange={(e) => update({ summary: e.target.value })} />
+                </div>
+                {grammarResult && (
+                  <div className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-semibold">Writing Review ({grammarResult.issues.length} findings)</p>
+                      {grammarResult.polishedSummary && grammarResult.polishedSummary !== data.summary && (
+                        <Btn size="sm" onClick={() => { update({ summary: grammarResult.polishedSummary }); notify("Applied polished summary"); }}>Apply Polished Summary</Btn>
+                      )}
+                    </div>
+                    {grammarResult.issues.length === 0 ? (
+                      <p className="text-xs text-emerald-600 dark:text-emerald-400">Clean writing! No first-person pronouns, weak phrasing, or typos detected.</p>
+                    ) : (
+                      <ul className="space-y-2">
+                        {grammarResult.issues.map((it, idx) => (
+                          <li key={idx} className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3 text-xs">
+                            <p className="font-semibold">{it.section}: {it.issue}</p>
+                            <p className="text-slate-600 dark:text-slate-300 mt-0.5">{it.suggestion}</p>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </Card>
+
+              <Card className="p-5 space-y-4">
+                <SectionTitle icon={I.code} title="Grounded Skill Suggestions" subtitle="Extracted from your projects, experience, and adjacent stack"
+                  action={<Btn variant="ai" size="sm" disabled={aiBusy} onClick={handleSuggestSkills}>Scan Profile</Btn>} />
+                {!skillSuggestions ? (
+                  <EmptyState text="Click 'Scan Profile' to discover relevant technical and soft skills grounded in your existing entries." action={<Btn variant="ai" size="sm" onClick={handleSuggestSkills}>Scan Profile Now</Btn>} />
+                ) : (
+                  <div className="space-y-4">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Suggested Technical Skills (click to add if verified)</p>
+                      <div className="flex flex-wrap gap-2">
+                        {skillSuggestions.technical.length === 0 && <p className="text-xs text-slate-400">Your skills list already covers detected stack items.</p>}
+                        {skillSuggestions.technical.map((s) => (
+                          <button key={s} type="button" onClick={() => addVerifiedSkill(s)}
+                            className="inline-flex items-center gap-1 rounded-full border border-brand-300 dark:border-brand-700 bg-brand-50/70 dark:bg-brand-500/10 text-brand-700 dark:text-brand-200 px-3 py-1 text-xs font-medium hover:bg-brand-100">
+                            <Icon path={I.plus} className="w-3.5 h-3.5" />{s}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Suggested Soft Skills</p>
+                      <div className="flex flex-wrap gap-2">
+                        {skillSuggestions.soft.map((s) => (
+                          <button key={s} type="button" onClick={() => addVerifiedSkill(s)}
+                            className="inline-flex items-center gap-1 rounded-full border border-slate-300 dark:border-slate-700 px-3 py-1 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">
+                            <Icon path={I.plus} className="w-3.5 h-3.5" />{s}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-500">{skillSuggestions.rationale}</p>
+                  </div>
+                )}
+              </Card>
+            </div>
+          )}
+
+          {aiTab === "ats" && (
+            <div className="grid lg:grid-cols-3 gap-6">
+              <Card className="p-5 space-y-4">
+                <SectionTitle icon={I.shield} title="ATS Compatibility Score" />
+                <div className="text-center py-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
+                  <p className={`text-5xl font-extrabold ${scoreColor}`}>{liveAts.score}</p>
+                  <p className="text-xs uppercase tracking-widest text-slate-500 mt-1">{liveAts.grade} · {liveAts.wordCount} words</p>
+                </div>
+
+                {/* Transparent Scoring Breakdown */}
+                <div className="space-y-2.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Scoring Method (100 Points Total)</p>
+                  {liveAts.breakdown.map((b) => (
+                    <div key={b.label} className="text-xs">
+                      <div className="flex justify-between mb-1">
+                        <span className="font-medium">{b.label}</span>
+                        <span className="font-semibold">{b.earned} / {b.max}</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                        <div className="h-full bg-brand-500 rounded-full" style={{ width: `${(b.earned / b.max) * 100}%` }} />
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">{b.note}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="space-y-2 pt-2">
+                  <Btn className="w-full" onClick={() => { setActiveTemplate("ats"); setPage("builder"); notify("Switched to ATS-Friendly template"); }}>Switch to ATS-Friendly Template</Btn>
+                  <Btn variant="outline" className="w-full" onClick={() => setShowAtsPlain((v) => !v)}>
+                    <Icon path={I.eye} className="w-4 h-4" />{showAtsPlain ? "Hide ATS Plain Text" : "View ATS Plain-Text Version"}
+                  </Btn>
+                </div>
+              </Card>
+
+              <Card className="p-5 lg:col-span-2 space-y-4">
+                <SectionTitle icon={I.check} title="ATS Audit Findings &amp; Improvement Suggestions" />
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5">
+                    <p className="text-xs font-semibold uppercase text-slate-500 mb-2">Missing Sections</p>
+                    {liveAts.missingSections.length === 0 ? (
+                      <p className="text-xs text-emerald-600 dark:text-emerald-400">All essential resume sections are present.</p>
+                    ) : (
+                      <ul className="list-disc pl-4 text-xs space-y-1 text-rose-600 dark:text-rose-400">
+                        {liveAts.missingSections.map((m, i) => <li key={i}>{m}</li>)}
+                      </ul>
+                    )}
+                  </div>
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5">
+                    <p className="text-xs font-semibold uppercase text-slate-500 mb-2">Formatting Checks</p>
+                    {liveAts.formattingWarnings.length === 0 ? (
+                      <p className="text-xs text-emerald-600 dark:text-emerald-400">Layout and contact formatting look ATS-friendly.</p>
+                    ) : (
+                      <ul className="list-disc pl-4 text-xs space-y-1 text-amber-600 dark:text-amber-400">
+                        {liveAts.formattingWarnings.map((w, i) => <li key={i}>{w}</li>)}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-semibold uppercase text-slate-500 mb-2">Readability &amp; Impact Suggestions</p>
+                  {liveAts.readabilityTips.length === 0 ? (
+                    <p className="text-xs text-emerald-600 dark:text-emerald-400">Strong action verbs, clean summary length, and measurable impact detected.</p>
+                  ) : (
+                    <ul className="list-disc pl-4 text-xs space-y-1 text-slate-600 dark:text-slate-300">
+                      {liveAts.readabilityTips.map((tip, i) => <li key={i}>{tip}</li>)}
+                    </ul>
+                  )}
+                </div>
+
+                {liveAts.keywordSuggestions.length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase text-slate-500 mb-2">Keyword Suggestions (add only if verified)</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {liveAts.keywordSuggestions.map((k) => (
+                        <button key={k} type="button" onClick={() => addVerifiedSkill(k)}
+                          className="inline-flex items-center gap-1 rounded-full border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800">
+                          <Icon path={I.plus} className="w-3 h-3" />{k}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {showAtsPlain && (
+                  <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
+                    <div className="flex justify-between items-center mb-2">
+                      <p className="text-xs font-semibold uppercase text-slate-500">ATS Plain-Text Output</p>
+                      <Btn size="sm" variant="ghost" onClick={copyText}>Copy Text</Btn>
+                    </div>
+                    <pre className="text-xs bg-slate-900 text-slate-100 rounded-xl p-4 overflow-auto max-h-80 whitespace-pre-wrap">{liveAts.atsPlainText}</pre>
+                  </div>
+                )}
+              </Card>
+            </div>
+          )}
+
+          {aiTab === "jd" && (
+            <div className="grid lg:grid-cols-2 gap-6">
+              <Card className="p-5 space-y-4">
+                <SectionTitle icon={I.target} title="Paste Job Description" subtitle="Compare your active resume against real job requirements" />
+                <Textarea className="min-h-[260px]" value={jobDescription} onChange={(e) => setJobDescription(e.target.value)}
+                  placeholder="Paste the full job description (responsibilities, required skills, qualifications) here..." />
+                <Btn variant="ai" disabled={aiBusy} onClick={handleMatchJD}><Icon path={I.target} className="w-4 h-4" />Analyze Job Match</Btn>
+              </Card>
+
+              <Card className="p-5 space-y-4">
+                <SectionTitle icon={I.sparkle} title="Match Results &amp; Tailoring" />
+                {!jdResult ? (
+                  <EmptyState text="Paste a job description and click 'Analyze Job Match' to see matching skills, missing keywords, and a tailored summary." />
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+                      <div>
+                        <p className="text-xs uppercase text-slate-500">Keyword &amp; Skill Match</p>
+                        <p className="text-3xl font-bold text-brand-600 dark:text-brand-300">{jdResult.matchScore}%</p>
+                      </div>
+                      <Btn size="sm" onClick={createTailoredVersion}>Create Tailored Copy</Btn>
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold uppercase text-slate-500 mb-1.5">Matched Keywords ({jdResult.matchedKeywords.length})</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {jdResult.matchedKeywords.length === 0 && <p className="text-xs text-slate-400">No direct keyword matches yet.</p>}
+                        {jdResult.matchedKeywords.map((k) => <span key={k} className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium">{k}</span>)}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold uppercase text-slate-500 mb-1.5">Missing from Resume ({jdResult.missingKeywords.length})</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {jdResult.missingKeywords.length === 0 && <p className="text-xs text-emerald-600">All detected JD keywords are covered!</p>}
+                        {jdResult.missingKeywords.map((k) => <span key={k} className="text-xs px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-medium">{k}</span>)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <p className="text-xs font-semibold uppercase text-slate-500">Tailored Summary Draft</p>
+                        <Btn size="sm" variant="ghost" onClick={() => { update({ summary: jdResult.tailoredSummary }); notify("Applied tailored summary"); }}>Apply Summary</Btn>
+                      </div>
+                      <p className="text-xs bg-slate-50 dark:bg-slate-800/70 rounded-xl p-3 leading-relaxed">{jdResult.tailoredSummary}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold uppercase text-slate-500 mb-1">Recommendations</p>
+                      <ul className="list-disc pl-4 text-xs space-y-1 text-slate-600 dark:text-slate-300">
+                        {jdResult.recommendations.map((rec, i) => <li key={i}>{rec}</li>)}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+              </Card>
+            </div>
+          )}
+
+          {aiTab === "career" && (
+            <div className="space-y-6">
+              <Card className="p-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-semibold">AI Career Assistant</h3>
+                  <p className="text-xs text-slate-500">
+                    Tailored guidance for <span className="font-medium capitalize">{(data.careerLevel || "experienced").replace("_", " ")}</span> profile, project rewrites, interview prep, and role matching.
+                  </p>
+                </div>
+                <Btn variant="ai" disabled={aiBusy} onClick={handleRunCareerAssistant}><Icon path={I.sparkle} className="w-4 h-4" />Generate Career Insights</Btn>
+              </Card>
+
+              {!careerResult ? (
+                <Card className="p-8">
+                  <EmptyState text="Click 'Generate Career Insights' to get role recommendations, project description improvements, and interview questions grounded in your resume."
+                    action={<Btn variant="ai" onClick={handleRunCareerAssistant}>Generate Career Insights</Btn>} />
+                </Card>
+              ) : (
+                <div className="grid lg:grid-cols-2 gap-6">
+                  <Card className="p-5 space-y-4">
+                    <SectionTitle icon={I.award} title="Career-Stage Guidance &amp; Suitable Roles" />
+                    <ul className="list-disc pl-4 text-xs space-y-1.5 text-slate-600 dark:text-slate-300">
+                      {careerResult.advice.map((a, i) => <li key={i}>{a}</li>)}
+                    </ul>
+                    <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                      <p className="text-xs font-semibold uppercase text-slate-500 mb-2">Recommended Job Roles</p>
+                      <div className="space-y-2">
+                        {careerResult.recommendedRoles.map((r, i) => (
+                          <div key={i} className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3">
+                            <p className="font-semibold text-sm">{r.role}</p>
+                            <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{r.reason}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </Card>
+
+                  <Card className="p-5 space-y-4">
+                    <SectionTitle icon={I.code} title="Project Improvements &amp; Interview Prep" />
+                    <div>
+                      <p className="text-xs font-semibold uppercase text-slate-500 mb-2">Project Enhancement Suggestions</p>
+                      {careerResult.projectImprovements.length === 0 ? (
+                        <p className="text-xs text-slate-400">Add projects in the Editor to get tailored improvements.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {careerResult.projectImprovements.map((p, i) => (
+                            <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 text-xs">
+                              <p className="font-semibold">{p.title}</p>
+                              <p className="text-slate-600 dark:text-slate-300 mt-1">{p.suggestion}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                      <p className="text-xs font-semibold uppercase text-slate-500 mb-2">Targeted Interview Questions (from your resume)</p>
+                      <div className="space-y-2">
+                        {careerResult.interviewQuestions.map((q, i) => (
+                          <div key={i} className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3 text-xs">
+                            <p className="text-[10px] font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-300">{q.focus}</p>
+                            <p className="mt-0.5 text-slate-800 dark:text-slate-100">{q.question}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </Card>
+                </div>
+              )}
+            </div>
+          )}
+        </main>
+      )}
+
+      {toast.msg && (
+        <div role="status" className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-50 text-white text-xs sm:text-sm px-4 py-2.5 rounded-full shadow-lg ${
+          toast.kind === "error" ? "bg-rose-600" : "bg-slate-900 dark:bg-brand-600"
+        }`}>{toast.msg}</div>
+      )}
+
+      <footer className="text-center text-xs text-slate-500 py-5 border-t border-slate-200/50 dark:border-slate-800/50 mt-6">
+        ResumeForge AI · Single-File HTML Application · Your data stays in your browser
       </footer>
     </div>
   );
